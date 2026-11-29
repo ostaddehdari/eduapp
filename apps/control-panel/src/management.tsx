@@ -4,6 +4,8 @@ import { formatPersianTimestamp } from '@eduapp/ui-tokens/preview';
 import { GatewayRequestError } from './onboarding-api';
 import { toAsciiDigits, uuidPattern } from './onboarding-model';
 import { createManagementClient } from './management-api';
+import { ManagementShell } from './management-shell';
+import type { MenuRole } from './management-navigation';
 import { performSample, sampleOverview } from './management-demo';
 import type { SampleActor, SampleScope } from './management-demo';
 import type { Approval, Command, ManagementMode, Overview, Selected, TargetStatus } from './management-model';
@@ -37,7 +39,7 @@ function Tag({ value, children }: { value: string; children: ReactNode }) {
 }
 
 function Card({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return <section className="management-card edu-card" aria-labelledby={id}>
+  return <section id={id + '-section'} className="management-card edu-card" aria-labelledby={id}>
     <h2 id={id}>{title}</h2>{children}
   </section>;
 }
@@ -145,11 +147,12 @@ function Approvals({ selected, demo, pending, run }: {
 type WorkspaceProps = {
   overview: Overview;
   demo: boolean;
+  role: MenuRole;
   select: (tenantId: string) => Promise<void>;
   perform: (command: Command, code: string) => Promise<Approval>;
 };
 
-function Workspace({ overview, demo, select, perform }: WorkspaceProps) {
+function Workspace({ overview, demo, role, select, perform }: WorkspaceProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -188,7 +191,7 @@ function Workspace({ overview, demo, select, perform }: WorkspaceProps) {
     }
   }
 
-  return <div aria-busy={pending}>
+  return <ManagementShell key={role} overview={overview} role={role}><div aria-busy={pending}>
     <Card id="management-customers" title={overview.mode === 'platform' ? 'مشتریان مجاز' : 'مجموعهٔ فعال'}>
       {overview.tenants.length ? <ul className="management-customers">
         {overview.tenants.map(tenant => <li key={tenant.id}>
@@ -214,7 +217,7 @@ function Workspace({ overview, demo, select, perform }: WorkspaceProps) {
       <SelectedCards selected={selected} />
       <Approvals selected={selected} demo={demo} pending={pending} run={(command, code) => void execute(command, code)} />
     </> : overview.tenants.length > 0 && <p className="management-empty">یک مجموعه را برای دیدن جزئیات انتخاب کنید.</p>}
-  </div>;
+  </div></ManagementShell>;
 }
 
 function SampleWorkspace({ scope }: { scope: SampleScope }) {
@@ -229,7 +232,7 @@ function SampleWorkspace({ scope }: { scope: SampleScope }) {
         <option value="reviewer">بازبین دوم</option>
       </select>
     </label>}
-    <Workspace key={actor} overview={snapshot} demo
+    <Workspace key={actor} overview={snapshot} demo role={scope === 'platform' ? `platform-${actor}` : 'organization'}
       select={async tenantId => setSelectedId(tenantId)}
       perform={async command => {
         const result = performSample(actor, command);
@@ -325,7 +328,8 @@ function LiveWorkspace({ client }: { client: Client }) {
       </div>
     </div>
     {error && <p role="alert" className="edu-error management-feedback">{error}</p>}
-    <Workspace overview={overview} demo={false} select={select}
+    <Workspace overview={overview} demo={false} role={overview.mode === 'platform' ?
+      overview.selected?.permissions.decideStatusChange ? 'platform-reviewer' : 'platform-requester' : 'organization'} select={select}
       perform={async (command, code) => {
         if (active.current !== session) throw new GatewayRequestError(401);
         const approval = await client.perform(session, command, code, () => active.current === session);
@@ -347,7 +351,7 @@ export function Management({ configuredApi, sample }: { configuredApi?: string; 
     try { client = createManagementClient(configuredApi); } catch { client = null; }
   }
 
-  return <main id="main" tabIndex={-1} className="edu-frame management-main">
+  return <main id="main" tabIndex={-1} className="management-main">
     <header className="management-intro">
       <p className="setup-section-label">{demo ? 'پیش‌نمایش آموزشی' : 'پنل مدیریت EduApp'}</p>
       <h1>مدیریت پلتفرم و مجموعه</h1>
