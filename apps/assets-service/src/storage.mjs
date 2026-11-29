@@ -1,4 +1,4 @@
-import { createHmac, createHash } from 'node:crypto';
+import { createHmac, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 
@@ -56,13 +56,38 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
   if (!endpoint || !bucket || !region || !accessKey || !secretKey ||
     (environment === 'production' && new URL(endpoint).protocol !== 'https:') ||
     !['production', 'staging', 'test', 'development'].includes(environment)) throw new Error('INVALID_STORAGE_CONFIG');
+  let privacyVerified = false;
   async function request(method, key, body) {
     const signed = signedRequest({ method, endpoint, bucket, key, body, accessKey, secretKey, region, now: now() });
     const response = await fetchImpl(signed.url, { method, headers: signed.headers, body, redirect: 'error', signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error('STORAGE_ERROR_' + response.status);
     return response;
   }
-  return Object.freeze({ name: 's3', async put(key, bytes) { await request('PUT', key, bytes); },
-    async get(key) { return Buffer.from(await (await request('GET', key)).arrayBuffer()); },
-    async remove(key) { await request('DELETE', key); } });
+  const requireVerified = () => {
+    if (environment === 'production' && !privacyVerified) throw new Error('BUCKET_PRIVACY_UNVERIFIED');
+  };
+  return Object.freeze({ name: 's3',
+    async verifyPrivateBucket() {
+      privacyVerified = false;
+      const key = `tenants/${randomUUID()}/${randomBytes(24).toString('hex')}`;
+      const bytes = randomBytes(32);
+      await request('PUT', key, bytes);
+      try {
+        const { url } = signedRequest({ method: 'GET', endpoint, bucket, key,
+          accessKey, secretKey, region, now: now() });
+        const anonymous = await fetchImpl(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15_000) });
+        if (![401, 403].includes(anonymous.status)) throw new Error('BUCKET_PUBLIC_OR_UNVERIFIED');
+        privacyVerified = true;
+      } finally {
+        try { await request('DELETE', key); } catch (error) {
+          privacyVerified = false;
+          throw error;
+        }
+      }
+      return true;
+    },
+    async put(key, bytes) { requireVerified(); await request('PUT', key, bytes); },
+    async get(key) { requireVerified(); return Buffer.from(await (await request('GET', key)).arrayBuffer()); },
+    async remove(key) { requireVerified(); await request('DELETE', key); },
+  });
 }

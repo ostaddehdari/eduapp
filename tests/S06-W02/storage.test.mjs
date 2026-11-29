@@ -18,6 +18,13 @@ test('local storage is private, idempotent and disabled in production', async t 
   assert.equal((await readFile(join(root, key))).toString(), 'private');
   assert.equal((await store.get(key)).toString(), 'private');
   await assert.rejects(store.get('../escape'), /INVALID_OBJECT_KEY/);
+  const restoreRoot = await mkdtemp(join(tmpdir(), 'eduapp-restore-'));
+  t.after(() => rm(restoreRoot, { recursive: true, force: true }));
+  const restored = createLocalStorage({ root: restoreRoot, environment: 'test' });
+  const backupBytes = await store.get(key);
+  await restored.put(key, backupBytes);
+  assert.deepEqual(await restored.get(key), backupBytes);
+  assert.equal((await stat(join(restoreRoot, key))).mode & 0o777, 0o600);
   await store.remove(key);
 });
 
@@ -43,4 +50,25 @@ test('private S3/MinIO adapter signs requests, rejects insecure production and n
     assert.equal(url.search, '');
   }
   assert.equal('publicUrl' in store, false);
+});
+
+test('production storage probes anonymous access before serving and fails closed', async () => {
+  const endpoint = 'https://s3.example.test/';
+  const config = { endpoint, bucket: 'private-assets', region: 'us-east-1', accessKey: 'fixture',
+    secretKey: 'fixture-secret', environment: 'production' };
+  const key = `tenants/${randomUUID()}/${'c'.repeat(48)}`;
+  const methods = [];
+  const privateStore = createS3Storage({ ...config, fetchImpl: async (_url, options) => {
+    methods.push([options.method, Boolean(options.headers?.authorization)]);
+    return new Response(null, { status: options.method === 'GET' && !options.headers ? 403 : 200 });
+  } });
+  await assert.rejects(privateStore.put(key, Buffer.from('fixture')), /BUCKET_PRIVACY_UNVERIFIED/);
+  assert.equal(await privateStore.verifyPrivateBucket(), true);
+  await privateStore.put(key, Buffer.from('fixture'));
+  assert.deepEqual(methods, [['PUT', true], ['GET', false], ['DELETE', true], ['PUT', true]]);
+
+  const publicStore = createS3Storage({ ...config, fetchImpl: async (_url, options) =>
+    new Response(null, { status: options.method === 'GET' && !options.headers ? 200 : 204 }) });
+  await assert.rejects(publicStore.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
+  await assert.rejects(publicStore.get(key), /BUCKET_PRIVACY_UNVERIFIED/);
 });
