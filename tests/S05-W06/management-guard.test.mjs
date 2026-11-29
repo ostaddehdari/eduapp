@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createDelegationService } from '../../apps/commerce-service/src/delegations.mjs';
 import { createOrganizationTree } from '../../apps/tenant-org-service/src/tree.mjs';
+import { createOnboarding } from '../../apps/tenant-org-service/src/onboarding.mjs';
 
 test('organization writes require IAM first and a current seat for each exact scope', async () => {
   const tenantId = randomUUID(), otherTenant = randomUUID(), actor = randomUUID();
@@ -63,4 +64,34 @@ test('owner bypass requires a valid live owner; other actors remain tied to thei
   currentOwner = randomUUID();
   assert.equal(await service.canManageOrOwn({ identity: identity(owner), scopeOrgId: null }), false);
   assert.equal(await service.canManageOrOwn({ identity: identity(owner), scopeOrgId }), false);
+});
+
+test('onboarding invitation and first site stop before side effects when the seat is revoked', async () => {
+  const tenantId = randomUUID(), scopeOrgId = randomUUID();
+  const identity = { actor: randomUUID(), tenantId, scope: tenantId, membershipId: randomUUID() };
+  const checked = [];
+  const transactions = { async run(_, work) {
+    return work({ async query(sql) {
+      if (sql.includes('SELECT 1 FROM tenancy_organization.tenants')) return { rowCount: 1 };
+      if (sql.includes('RETURNING draft')) return { rows: [{ draft: { school: { orgUnitId: scopeOrgId } } }] };
+      return { rowCount: 1, rows: [] };
+    } });
+  } };
+  const unexpected = () => { throw new Error('Unauthorized onboarding side effect'); };
+  const wizard = createOnboarding({ transactions,
+    schoolTransactions: transactions, sitesTransactions: { run: unexpected },
+    tree: { create: unexpected, verifyOrgUnit: unexpected }, authorize: async () => true,
+    inviteManager: unexpected,
+    canManageOrg: async ({ identity: principal, scopeOrgId: checkedScope }) => {
+      checked.push([principal.actor, checkedScope]); return false;
+    },
+  });
+  for (const [expectedVersion, step, input] of [
+    [2, 'invitation', { identityId: randomUUID() }],
+    [3, 'site', { name: 'School site', slug: 'school-site' }],
+  ]) {
+    await assert.rejects(wizard.advance({ identity, requestId: randomUUID(),
+      body: { expectedVersion, step, input } }), { message: 'FORBIDDEN' });
+  }
+  assert.deepEqual(checked, [[identity.actor, scopeOrgId], [identity.actor, scopeOrgId]]);
 });
