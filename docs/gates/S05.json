@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "version": "1.0.0",
+  "gate_id": "S05-W08-T01",
+  "stage_id": "S05",
+  "evaluated_at": "2026-11-29T12:18:25.740Z",
+  "evaluated_source_sha": "b14bd9b4aae0978c606d02be8c5dbaff0db08100",
+  "evaluated_workflow": "https://github.com/ostaddehdari/eduapp/actions/runs/46261133648",
+  "decision": "GO_TO_S06_MEDIA_SITE_DEVELOPMENT",
+  "production_authorization": false,
+  "test_environment": "isolated_ci_postgresql",
+  "works": [
+    {
+      "id": "S05-W01",
+      "terminal_task": "S05-W01-T03",
+      "status": "accepted",
+      "source_commit": "8096870f9c21d46e079b0e8500429ddd22b40280",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46112188209",
+      "log": "logs/S05-W01-T03/attempt-002.md",
+      "log_attempt": "attempt-002",
+      "suite": "tests/S05-W01/catalog.test.mjs"
+    },
+    {
+      "id": "S05-W02",
+      "terminal_task": "S05-W02-T03",
+      "status": "accepted",
+      "source_commit": "8096870f9c21d46e079b0e8500429ddd22b40280",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46112188209",
+      "log": "logs/S05-W02-T03/attempt-002.md",
+      "log_attempt": "attempt-002",
+      "suite": "tests/S05-W02/entitlements.test.mjs"
+    },
+    {
+      "id": "S05-W03",
+      "terminal_task": "S05-W03-T03",
+      "status": "accepted",
+      "source_commit": "0b99a922f8a6b7b8a0584798b70b3daa46e80f38",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46118794703",
+      "log": "logs/S05-W03-T03/attempt-001.md",
+      "log_attempt": "attempt-001",
+      "suite": "tests/S05-W03/purchase.test.ts"
+    },
+    {
+      "id": "S05-W04",
+      "terminal_task": "S05-W04-T03",
+      "status": "accepted",
+      "source_commit": "0b99a922f8a6b7b8a0584798b70b3daa46e80f38",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46118794703",
+      "log": "logs/S05-W04-T03/attempt-001.md",
+      "log_attempt": "attempt-001",
+      "suite": "tests/S05-W04/checkout.test.mjs"
+    },
+    {
+      "id": "S05-W05",
+      "terminal_task": "S05-W05-T03",
+      "status": "accepted",
+      "source_commit": "2b76c40de6cf2e121626ae94b20bde4fb4bd8a0e",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46121757417",
+      "log": "logs/S05-W05-T03/attempt-001.md",
+      "log_attempt": "attempt-001",
+      "suite": "tests/S05-W05/payments.test.mjs"
+    },
+    {
+      "id": "S05-W06",
+      "terminal_task": "S05-W06-T03",
+      "status": "accepted",
+      "source_commit": "b14bd9b4aae0978c606d02be8c5dbaff0db08100",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46261133648",
+      "log": "logs/S05-W06-T03/attempt-001.md",
+      "log_attempt": "attempt-001",
+      "suite": "tests/S05-W06/delegations.test.mjs"
+    },
+    {
+      "id": "S05-W07",
+      "terminal_task": "S05-W07-T03",
+      "status": "accepted",
+      "source_commit": "aacf62e9469d604354fa140465f588c09d54a6d0",
+      "ci": "https://github.com/ostaddehdari/eduapp/actions/runs/46123007362",
+      "log": "logs/S05-W07-T03/attempt-001.md",
+      "log_attempt": "attempt-001",
+      "suite": "tests/S05-W07/refunds.test.mjs"
+    }
+  ],
+  "tenant_boundary": {
+    "result": "no_cross_tenant_exposure_observed_in_tested_scenarios",
+    "coverage": [
+      "S05-W01",
+      "S05-W02",
+      "S05-W03",
+      "S05-W04",
+      "S05-W05",
+      "S05-W06",
+      "S05-W07"
+    ]
+  },
+  "backend_production": {
+    "status": "not_deployed",
+    "database": "not_provisioned",
+    "runtime_api": "not_deployed",
+    "migrations": "not_applied",
+    "payment_provider": "not_configured"
+  }
+}
