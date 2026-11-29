@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createDelegationService } from '../../apps/commerce-service/src/delegations.mjs';
 import { createOrganizationTree } from '../../apps/tenant-org-service/src/tree.mjs';
 import { createOnboarding } from '../../apps/tenant-org-service/src/onboarding.mjs';
+import { createManagementService } from '../../apps/tenant-org-service/src/management.mjs';
 
 test('organization writes require IAM first and a current seat for each exact scope', async () => {
   const tenantId = randomUUID(), otherTenant = randomUUID(), actor = randomUUID();
@@ -94,4 +95,42 @@ test('onboarding invitation and first site stop before side effects when the sea
       body: { expectedVersion, step, input } }), { message: 'FORBIDDEN' });
   }
   assert.deepEqual(checked, [[identity.actor, scopeOrgId], [identity.actor, scopeOrgId]]);
+});
+
+test('management overview checks current owner or exact seat after IAM and before owner reads', async () => {
+  const tenantId = randomUUID(), otherTenant = randomUUID(), branch = randomUUID();
+  const actor = randomUUID();
+  const identity = { actor, identityId: actor, tenantId, scope: tenantId,
+    membershipId: randomUUID(), sessionId: randomUUID(), orgUnitId: branch };
+  const calls = [];
+  let iam = false, seat = false;
+  const service = createManagementService({
+    transactions: { run() { calls.push('read'); throw new Error('Unexpected database read'); } },
+    authorize: async () => { calls.push('iam'); return iam; },
+    canManageOrg: async ({ identity: principal, scopeOrgId }) => {
+      calls.push('seat'); return seat && principal.tenantId === tenantId && scopeOrgId === branch;
+    },
+    resolvePlatformScopes: async () => [], requireRecentMfa: async () => false,
+    readQuota: async () => [], readManagers: async () => [],
+  });
+  await assert.rejects(service.overview({ identity }), { message: 'FORBIDDEN' });
+  assert.deepEqual(calls, ['iam']);
+  iam = true;
+  calls.length = 0;
+  await assert.rejects(service.overview({ identity }), { message: 'FORBIDDEN' });
+  assert.deepEqual(calls, ['iam', 'iam', 'seat']);
+  calls.length = 0;
+  await assert.rejects(service.overview({ identity: { ...identity, orgUnitId: null } }), { message: 'FORBIDDEN' });
+  assert.deepEqual(calls, ['iam', 'iam', 'seat']);
+  calls.length = 0;
+  await assert.rejects(service.overview({ identity, query: { tenantId: otherTenant } }), { message: 'NOT_FOUND' });
+  assert.deepEqual(calls, []);
+  seat = true;
+  calls.length = 0;
+  await assert.rejects(service.overview({ identity }), { message: 'Unexpected database read' });
+  assert.deepEqual(calls, ['iam', 'iam', 'seat', 'read']);
+  seat = false;
+  calls.length = 0;
+  await assert.rejects(service.overview({ identity }), { message: 'FORBIDDEN' });
+  assert.deepEqual(calls, ['iam', 'iam', 'seat']);
 });

@@ -124,6 +124,25 @@ test('platform and organization management stay scoped and apply status with ind
     resolvePlatformScopes: ({ identity }) => pins.get(identity.actor) ?? [],
     requireRecentMfa: identity => fresh.has(identity.sessionId), ...readPorts,
   });
+  let currentSeat = false;
+  const guardedService = createManagementService({ transactions: tenancy,
+    authorize: ({ identity, ...target }) => accessService.can(identity, target),
+    resolvePlatformScopes: ({ identity }) => pins.get(identity.actor) ?? [],
+    requireRecentMfa: identity => fresh.has(identity.sessionId), ...readPorts,
+    canManageOrg: async ({ identity, scopeOrgId }) => currentSeat && identity.actor === branch.actor &&
+      identity.tenantId === tenantA && scopeOrgId === branchA,
+  });
+  await t.test('a live seat gates the management read projection after IAM', async () => {
+    await assert.rejects(guardedService.overview({ identity: branch }), { message: 'FORBIDDEN' });
+    currentSeat = true;
+    const result = await guardedService.overview({ identity: branch });
+    assert.deepEqual(result.selected.branches.map(item => item.id), [branchA]);
+    assert.deepEqual(result.selected.quotas, []);
+    await assert.rejects(guardedService.overview({ identity: sibling }), { message: 'FORBIDDEN' });
+    await assert.rejects(guardedService.overview({ identity: foreign }), { message: 'FORBIDDEN' });
+    currentSeat = false;
+    await assert.rejects(guardedService.overview({ identity: branch }), { message: 'FORBIDDEN' });
+  });
   const principal = new Map([['requester', requester], ['reviewer', reviewer], ['outsider', outsider],
     ['org', org], ['branch', branch], ['none', noRead]]);
   const gateway = createServer(createGateway({

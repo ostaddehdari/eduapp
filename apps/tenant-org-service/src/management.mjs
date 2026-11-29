@@ -105,9 +105,12 @@ export function createManagementReadPorts({ billingTransactions, accessTransacti
   });
 }
 
-export function createManagementService({ transactions, authorize, resolvePlatformScopes, requireRecentMfa, readQuota, readManagers }) {
+export function createManagementService({ transactions, authorize, resolvePlatformScopes, requireRecentMfa, readQuota, readManagers, canManageOrg }) {
   if ([transactions?.run, authorize, resolvePlatformScopes, requireRecentMfa, readQuota, readManagers]
     .some(port => typeof port !== 'function')) throw new TypeError('Management requires scoped owner and authorization ports');
+  if (canManageOrg !== undefined && typeof canManageOrg !== 'function') {
+    throw new TypeError('Delegated management requires a live authorization check');
+  }
 
   async function platformScopes(identity) {
     if (!isPlatformSession(identity)) fail('FORBIDDEN');
@@ -176,6 +179,7 @@ export function createManagementService({ transactions, authorize, resolvePlatfo
       const scope = { identity, tenantId, orgUnitId, targetOrgUnitId: orgUnitId };
       if (await authorize({ ...scope, action: 'tenancy.tenant.read' }) !== true ||
           await authorize({ ...scope, action: 'tenancy.org.read' }) !== true) fail('FORBIDDEN');
+      if (canManageOrg && await canManageOrg({ identity, scopeOrgId: orgUnitId }) !== true) fail('FORBIDDEN');
       const row = await transactions.run(tenantId, db => readTenant(db, tenantId));
       if (!row || row.status !== 'active') fail('NOT_FOUND');
       const tenant = tenantDto(row);
