@@ -19,7 +19,7 @@ test('site registry binds tenant/org and requires owner plus recipient acceptanc
   await assert.rejects(service.register({ identity: a, orgUnitId: a.orgUnitId,
     name: 'Other', siteSlug: 'school', brandLabel: 'Other' }), /CONFLICT/);
   await assert.rejects(service.requestOwnerChange({ identity: b, siteId: site.siteId,
-    toOwnerId: recipient, expectedVersion: 1 }), /NOT_FOUND/);
+    toOwnerId: recipient, expectedVersion: 1 }), /FORBIDDEN/);
   const transfer = await service.requestOwnerChange({ identity: a, siteId: site.siteId,
     toOwnerId: recipient, expectedVersion: 1 });
   await assert.rejects(service.requestOwnerChange({ identity: a, siteId: site.siteId,
