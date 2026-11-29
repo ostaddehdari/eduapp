@@ -140,6 +140,10 @@ export function applyRefundAccounting(client) {
   return applyMigration(client, '0018-refund-accounting', '0017-management-delegation');
 }
 
+export function applyAssetUploads(client) {
+  return applyMigration(client, '0019-asset-uploads', foundationVersion);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const mode = process.argv[2];
   const connectionString = process.env.EDUAPP_DATABASE_URL;
