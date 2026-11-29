@@ -38,7 +38,7 @@ export function createTenancyGatewayOptions({
   });
   const fields = fieldsPool && createCustomFields({ transactions: createTenantTransactions(fieldsPool), authorize });
   const managementService = management && createManagementService({
-    transactions, authorize, resolvePlatformScopes: management.resolvePlatformScopes,
+    transactions, authorize, canManageOrg, resolvePlatformScopes: management.resolvePlatformScopes,
     requireRecentMfa: management.requireRecentMfa,
     ...createManagementReadPorts({
       billingTransactions: createTenantTransactions(management.billingPool),
