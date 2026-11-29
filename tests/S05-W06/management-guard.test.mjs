@@ -97,6 +97,35 @@ test('onboarding invitation and first site stop before side effects when the sea
   assert.deepEqual(checked, [[identity.actor, scopeOrgId], [identity.actor, scopeOrgId]]);
 });
 
+test('saved onboarding draft cannot be read after a site management seat is revoked', async () => {
+  const tenantId = randomUUID(), school = randomUUID(), actor = randomUUID();
+  const identity = { actor, tenantId, scope: tenantId, membershipId: randomUUID() };
+  let seat = false;
+  const seen = [];
+  const wizard = createOnboarding({
+    transactions: { run: async (_, work) => work({ query: async sql => {
+      if (sql.includes('SELECT 1 FROM tenancy_organization.tenants')) return { rowCount: 1 };
+      return { rows: [{ version: 3, draft: { school: { orgUnitId: school },
+        invitation: { identityId: randomUUID() }, site: { name: 'private draft' } } }] };
+    } }) },
+    schoolTransactions: { run() { throw new Error('Unexpected school write'); } },
+    sitesTransactions: { run() { throw new Error('Unexpected site write'); } },
+    tree: {}, authorize: async () => true, inviteManager: async () => {},
+    canManageOrg: async ({ identity: principal, scopeOrgId }) => {
+      seen.push([principal.tenantId, scopeOrgId]);
+      return principal.tenantId === tenantId && scopeOrgId === school && seat;
+    },
+  });
+  await assert.rejects(wizard.read({ identity }), { message: 'FORBIDDEN' });
+  assert.deepEqual(seen, [[tenantId, school]]);
+  seat = true;
+  assert.equal((await wizard.read({ identity })).draft.site.name, 'private draft');
+  seat = false;
+  await assert.rejects(wizard.read({ identity }), { message: 'FORBIDDEN' });
+  await assert.rejects(wizard.read({ identity: { ...identity, tenantId: randomUUID(), scope: tenantId } }),
+    { message: 'NOT_FOUND' });
+});
+
 test('management overview checks current owner or exact seat after IAM and before owner reads', async () => {
   const tenantId = randomUUID(), otherTenant = randomUUID(), branch = randomUUID();
   const actor = randomUUID();

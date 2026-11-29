@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
 import { createDelegationService } from '../../apps/commerce-service/src/delegations.mjs';
+import { createOnboarding } from '../../apps/tenant-org-service/src/onboarding.mjs';
 import { applyCheckout, applyFeatureEntitlements, applyManagementDelegation, applyPaymentVerification,
   applyPlanCatalog, applyTenantIsolation, runSqlBootstrap } from '../../packages/data/src/migrate.mjs';
 
@@ -74,6 +75,18 @@ test('paid seats require owner approval, exact scope and expiry; revocation is i
   const first = await service.request({ identity: purchaser, subscriptionId: paid,
     delegateIdentityId: delegate, scopeOrgId: scopeA, expiresAt, requestKey: key });
   assert.equal(first.approvedAt, null);
+  const draft = createOnboarding({
+    transactions: { run: async (_, work) => work({ query: async sql =>
+      sql.includes('SELECT 1 FROM tenancy_organization.tenants') ? { rowCount: 1 } :
+        { rows: [{ version: 3, draft: { school: { orgUnitId: scopeA }, site: { slug: 'private-site' } } }] },
+    }) },
+    schoolTransactions: { run() { throw new Error('Unexpected school operation'); } },
+    sitesTransactions: { run() { throw new Error('Unexpected site operation'); } },
+    tree: {}, authorize: async () => true, inviteManager: async () => {},
+    canManageOrg: service.canManageOrOwn,
+  });
+  const delegateSession = { actor: delegate, tenantId: tenantA, scope: tenantA, membershipId: randomUUID() };
+  await assert.rejects(draft.read({ identity: delegateSession }), { message: 'FORBIDDEN' });
   assert.equal((await service.request({ identity: purchaser, subscriptionId: paid,
     delegateIdentityId: delegate, scopeOrgId: scopeA, expiresAt, requestKey: key })).replayed, true);
   assert.equal(await service.canManage({ identity: target, scopeOrgId: scopeA }), false);
@@ -85,6 +98,9 @@ test('paid seats require owner approval, exact scope and expiry; revocation is i
     delegationId: first.id, action: 'approve' }), { message: 'FORBIDDEN' });
   const owner = person(tenantA, ownerA, { mfa: true });
   assert((await service.decide({ identity: owner, delegationId: first.id, action: 'approve' })).approvedAt);
+  assert.equal((await draft.read({ identity: delegateSession })).draft.site.slug, 'private-site');
+  await assert.rejects(draft.read({ identity: { ...delegateSession, tenantId: tenantB, scope: tenantB } }),
+    { message: 'FORBIDDEN' });
   assert.equal(await service.canManage({ identity: target, scopeOrgId: scopeA }), true);
   assert.equal(await service.canManage({ identity: target, scopeOrgId: scopeB }), false);
   assert.equal(await service.canManage({ identity: person(tenantB, delegate), scopeOrgId: scopeA }), false);
@@ -93,6 +109,7 @@ test('paid seats require owner approval, exact scope and expiry; revocation is i
   currentOwnerA = ownerA;
   await service.decide({ identity: owner, delegationId: first.id, action: 'revoke' });
   assert.equal(await service.canManage({ identity: target, scopeOrgId: scopeA }), false);
+  await assert.rejects(draft.read({ identity: delegateSession }), { message: 'FORBIDDEN' });
   assert.equal((await admin.query(`SELECT count(*)::integer AS n FROM commercial_billing.management_delegations
     WHERE tenant_id=$1`, [tenantA])).rows[0].n, 1);
   assert.equal((await admin.query(`SELECT status FROM commercial_billing.subscriptions WHERE tenant_id=$1 AND id=$2`,
