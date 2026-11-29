@@ -144,6 +144,14 @@ export function applyAssetUploads(client) {
   return applyMigration(client, '0019-asset-uploads', foundationVersion);
 }
 
+export function applySiteRegistry(client) {
+  return applyMigration(client, '0020-site-registry', '0010-onboarding');
+}
+
+export function applySiteDomains(client) {
+  return applyMigration(client, '0021-site-domains', '0020-site-registry');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const mode = process.argv[2];
   const connectionString = process.env.EDUAPP_DATABASE_URL;
