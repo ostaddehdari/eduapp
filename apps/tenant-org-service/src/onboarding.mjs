@@ -163,13 +163,19 @@ export function createOnboarding({
   return Object.freeze({
     async read({ identity }) {
       const tenantId = await authorizeOwner(identity);
-      return transactions.run(tenantId, async db => {
+      const progress = await transactions.run(tenantId, async db => {
         await readActive(db, tenantId);
         const { rows: [row] } = await db.query(
           'SELECT version, draft FROM tenancy_organization.onboarding_progress WHERE tenant_id = $1', [tenantId],
         );
         return snapshot(row);
       });
+      // A saved draft may contain the invited manager and first site. Recheck the
+      // current owner or the exact school seat before returning either record.
+      if (canManageOrg && await canManageOrg({ identity, scopeOrgId: progress.draft?.school?.orgUnitId ?? null }) !== true) {
+        fail('FORBIDDEN');
+      }
+      return progress;
     },
 
     async advance({ identity, body, requestId }) {
