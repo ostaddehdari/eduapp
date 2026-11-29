@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { applyOnboarding, applyOrganizationTree, applyScopedOrgManagement,
-  applySiteDomains, applySiteRegistry, applyTenantIsolation, runSqlBootstrap } from '../../packages/data/src/migrate.mjs';
+import { applyAccessInvitations, applyAccessPolicy, applyOnboarding, applyOrganizationTree,
+  applyScopedOrgManagement, applySiteDomains, applySiteRegistry, applyTenantIsolation,
+  applyTenantRegistry, runSqlBootstrap } from '../../packages/data/src/migrate.mjs';
 
 export async function siteFixture(t, database, withDomains = false) {
   const url = new URL(process.env.EDUAPP_S06_SITES_PG_ADMIN_URL);
@@ -25,7 +26,8 @@ export async function siteFixture(t, database, withDomains = false) {
   }
   const migrator = new pg.Client({ connectionString: await role('eduapp_schema_migrator') });
   await migrator.connect(); t.after(() => migrator.end());
-  for (const migration of [applyTenantIsolation, applyOrganizationTree, applyScopedOrgManagement,
+  for (const migration of [applyTenantIsolation, applyAccessInvitations, applyAccessPolicy,
+    applyTenantRegistry, applyOrganizationTree, applyScopedOrgManagement,
     applyOnboarding, applySiteRegistry, ...(withDomains ? [applySiteDomains] : [])]) assert.equal(await migration(migrator), true);
   assert.equal(await applySiteRegistry(migrator), false);
   const pool = new pg.Pool({ connectionString: await role('eduapp_sites_api'), max: 4 });
