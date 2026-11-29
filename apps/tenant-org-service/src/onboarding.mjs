@@ -66,7 +66,7 @@ function snapshot(row) {
 }
 
 export function createOnboarding({
-  transactions, schoolTransactions, sitesTransactions, tree, authorize, inviteManager,
+  transactions, schoolTransactions, sitesTransactions, tree, authorize, inviteManager, canManageOrg,
 }) {
   if (typeof schoolTransactions?.run !== 'function' || typeof sitesTransactions?.run !== 'function' ||
     typeof inviteManager !== 'function') throw new TypeError('Onboarding requires School, Sites and invitation owners');
@@ -144,6 +144,7 @@ export function createOnboarding({
         return { ...input, orgUnitId: org.orgUnitId, schoolId };
       }
       case 'invitation': {
+        if (canManageOrg && await canManageOrg({ identity, scopeOrgId: draft.school.orgUnitId }) !== true) fail('FORBIDDEN');
         const result = await inviteManager({
           identity, requestId, body: { ...input, orgUnitId: draft.school.orgUnitId },
           commandId: stableId('onboarding-invite', tenantId, draft.school.orgUnitId, input),
@@ -151,6 +152,7 @@ export function createOnboarding({
         return { ...input, invitationId: result.invitationId, status: result.status };
       }
       case 'site':
+        if (canManageOrg && await canManageOrg({ identity, scopeOrgId: draft.school.orgUnitId }) !== true) fail('FORBIDDEN');
         if (!await tree.verifyOrgUnit({ tenantId, orgUnitId: draft.school.orgUnitId })) fail('NOT_FOUND');
         return createSite(tenantId, draft.school.orgUnitId, input);
       default:

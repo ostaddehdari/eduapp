@@ -34,6 +34,7 @@ export function createGatewayRuntime({ monitoring, gatewayOptions = {}, identity
   const commerceOptions = commerce ? createCommerceGatewayOptions(commerce, GatewayError) : {};
   const tenancyOptions = tenancy ? createTenancyGatewayOptions({
     ...tenancy,
+    delegatedManagement: commerce?.delegation?.service,
     authorize: tenancy.authorize ?? (({ identity: principal, tenantId, action, orgUnitId = null, subjectId }) =>
       identityOptions.authorizeTenancy(principal, { tenantId, action, orgUnitId, subjectId })),
     onboarding: tenancy.onboarding && {

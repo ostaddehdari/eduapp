@@ -86,5 +86,14 @@ export function createDelegationService({ pool, resolveOwner, scopeExists, autho
       return Boolean(found);
     });
   }
-  return Object.freeze({ request, decide, canManage });
+  async function canManageOrOwn({ identity, scopeOrgId }) {
+    const principal = { tenantId: identity?.tenantId, scope: identity?.scope, actorId: identity?.actor };
+    if (!valid(principal)) return false;
+    const ownerId = await resolveOwner({ tenantId: principal.tenantId });
+    if (!uuid(ownerId)) return false;
+    if (principal.actorId === ownerId) return true;
+    if (!uuid(scopeOrgId)) return false;
+    return canManage({ identity: principal, scopeOrgId });
+  }
+  return Object.freeze({ request, decide, canManage, canManageOrOwn });
 }
