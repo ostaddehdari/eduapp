@@ -157,6 +157,10 @@ jobs:
         run: node --test --test-concurrency=1 tests/S05-W07/*.test.mjs
       - name: Validate the S05 evidence gate
         run: node scripts/validate-stage-gate-s05.mjs
+      - name: Test private asset upload and local/S3 storage contracts
+        env:
+          EDUAPP_S06_ASSETS_PG_ADMIN_URL: postgres://eduapp_ci:eduapp_ci_only@127.0.0.1:55432/eduapp_s06_assets_test
+        run: node --test --test-concurrency=1 tests/S06-W01/*.test.mjs tests/S06-W02/*.test.mjs
       - name: Test the Persian control panel and verify the published preview bundle
         run: |
           node --test --test-concurrency=1 tests/S04-W03/browser.test.mjs tests/S04-W06/browser.test.mjs
