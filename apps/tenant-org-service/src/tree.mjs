@@ -113,9 +113,16 @@ async function appendChange(db, item) {
   ]);
 }
 
-export function createOrganizationTree({ transactions, authorize }) {
+export function createOrganizationTree({ transactions, authorize, canManageOrg }) {
   if (typeof transactions?.run !== 'function' || typeof authorize !== 'function') {
     throw new TypeError('Organization tree requires tenant transactions and owner authorization');
+  }
+  if (canManageOrg !== undefined && typeof canManageOrg !== 'function') {
+    throw new TypeError('Delegated management requires a live authorization check');
+  }
+
+  async function requireManagementSeat(identity, scopeOrgId) {
+    if (canManageOrg && await canManageOrg({ identity, scopeOrgId }) !== true) fail('FORBIDDEN');
   }
 
   async function authorized(identity, action) {
@@ -170,6 +177,7 @@ export function createOrganizationTree({ transactions, authorize }) {
     async create({ identity, body }) {
       const { actor, tenantId } = await authorized(identity, 'tenancy.org.write');
       const { parentId, kind, code, name, idempotencyKey } = parseCreate(body);
+      await requireManagementSeat(identity, parentId);
       const key = digest(idempotencyKey);
       const fingerprint = digest(JSON.stringify([parentId, kind, code, name]));
       return change(tenantId, async db => {
@@ -206,6 +214,8 @@ export function createOrganizationTree({ transactions, authorize }) {
       const expectedVersion = parseVersion(ifMatch);
       allowFields(body, ['parentId']);
       const parentId = idOrNull(body.parentId);
+      await requireManagementSeat(identity, id);
+      if (parentId !== id) await requireManagementSeat(identity, parentId);
       return change(tenantId, async db => {
         const current = await lookupUnit(db, tenantId, id);
         if (!current) fail('NOT_FOUND');

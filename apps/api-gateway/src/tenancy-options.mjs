@@ -14,10 +14,15 @@ const budget = Object.freeze({ max: 30, windowSeconds: 60 });
 
 export function createTenancyGatewayOptions({
   pool, authorize, authorizeProvisioning, authorizeStatusChange, onboarding, management, fieldsPool, now,
+  delegatedManagement,
 }) {
   if (typeof pool?.connect !== 'function' || typeof authorize !== 'function') {
     throw new TypeError('Tenancy requires an owner pool and authorization policy');
   }
+  if (delegatedManagement && typeof delegatedManagement.canManageOrOwn !== 'function') {
+    throw new TypeError('Delegated management requires a live owner and seat guard');
+  }
+  const canManageOrg = delegatedManagement && (input => delegatedManagement.canManageOrOwn(input));
   const transactions = createTenantTransactions(pool);
   const registry = createTenantRegistry({
     transactions, authorizeProvisioning,
@@ -25,9 +30,9 @@ export function createTenancyGatewayOptions({
     now,
     authorizeTenant: ({ identity, tenantId }) => authorize({ identity, tenantId, action: 'tenancy.tenant.read' }),
   });
-  const tree = createOrganizationTree({ transactions, authorize });
+  const tree = createOrganizationTree({ transactions, authorize, canManageOrg });
   const wizard = onboarding && createOnboarding({
-    transactions, tree, authorize, inviteManager: onboarding.inviteManager,
+    transactions, tree, authorize, canManageOrg, inviteManager: onboarding.inviteManager,
     schoolTransactions: createTenantTransactions(onboarding.schoolPool),
     sitesTransactions: createTenantTransactions(onboarding.sitesPool),
   });
