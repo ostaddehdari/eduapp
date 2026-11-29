@@ -1,0 +1,22 @@
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+const fail = code => { throw new Error(code); };
+
+/** A public origin must be disjoint from the tenant-private object namespace. */
+export function createPublicDelivery({ baseUrl, approvedPoc, lookup, authorize }) {
+  if (typeof approvedPoc !== 'function' || typeof lookup !== 'function' || typeof authorize !== 'function')
+    fail('INVALID_PUBLIC_DELIVERY_CONFIG');
+  const base = new URL(baseUrl);
+  if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash ||
+    base.pathname !== '/' || !base.hostname) fail('INVALID_PUBLIC_ORIGIN');
+  return Object.freeze({ async urlFor({ identity, tenantId, assetId }) {
+    if (!uuid(tenantId) || !uuid(assetId) ||
+      await authorize({ identity, tenantId, action: 'assets.public.publish' }) !== true) fail('FORBIDDEN');
+    if (await approvedPoc() !== true) fail('CDN_POC_REQUIRED');
+    const record = await lookup({ tenantId, assetId });
+    if (!record || record.tenantId !== tenantId || record.id !== assetId ||
+      record.privacy !== 'public' || record.scanStatus !== 'clean' ||
+      record.storageProvider !== 'public-origin' ||
+      !new RegExp(`^public/${tenantId}/[a-f0-9]{48}$`).test(record.objectKey)) fail('NOT_PUBLIC');
+    return new URL(record.objectKey, base).href;
+  } });
+}
