@@ -60,15 +60,31 @@ test('production storage probes anonymous access before serving and fails closed
   const methods = [];
   const privateStore = createS3Storage({ ...config, fetchImpl: async (_url, options) => {
     methods.push([options.method, Boolean(options.headers?.authorization)]);
-    return new Response(null, { status: options.method === 'GET' && !options.headers ? 403 : 200 });
+    const signedGet = options.method === 'GET' && Boolean(options.headers?.authorization);
+    return new Response(signedGet ? Buffer.alloc(32, 1) : null,
+      { status: options.method === 'GET' && !options.headers ? 403 : 200 });
   } });
   await assert.rejects(privateStore.put(key, Buffer.from('fixture')), /BUCKET_PRIVACY_UNVERIFIED/);
-  assert.equal(await privateStore.verifyPrivateBucket(), true);
-  await privateStore.put(key, Buffer.from('fixture'));
-  assert.deepEqual(methods, [['PUT', true], ['GET', false], ['DELETE', true], ['PUT', true]]);
+  await assert.rejects(privateStore.verifyPrivateBucket(), /STORAGE_PROBE_MISMATCH/);
+  await assert.rejects(privateStore.put(key, Buffer.from('fixture')), /BUCKET_PRIVACY_UNVERIFIED/);
+  methods.length = 0;
+  let probeBytes;
+  const validStore = createS3Storage({ ...config, fetchImpl: async (_url, options) => {
+    methods.push([options.method, Boolean(options.headers?.authorization)]);
+    if (options.method === 'PUT') probeBytes = options.body;
+    const signedGet = options.method === 'GET' && Boolean(options.headers?.authorization);
+    return new Response(signedGet ? probeBytes : null,
+      { status: options.method === 'GET' && !options.headers ? 403 : 200 });
+  } });
+  assert.equal(await validStore.verifyPrivateBucket(), true);
+  await validStore.put(key, Buffer.from('fixture'));
+  assert.deepEqual(methods, [['PUT', true], ['GET', true], ['GET', false], ['DELETE', true], ['PUT', true]]);
 
-  const publicStore = createS3Storage({ ...config, fetchImpl: async (_url, options) =>
-    new Response(null, { status: options.method === 'GET' && !options.headers ? 200 : 204 }) });
+  const publicStore = createS3Storage({ ...config, fetchImpl: async (_url, options) => {
+    if (options.method === 'PUT') probeBytes = options.body;
+    return new Response(options.method === 'GET' && options.headers ? probeBytes : null,
+      { status: options.method === 'GET' ? 200 : 204 });
+  } });
   await assert.rejects(publicStore.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
   await assert.rejects(publicStore.get(key), /BUCKET_PRIVACY_UNVERIFIED/);
 });

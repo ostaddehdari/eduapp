@@ -12,7 +12,7 @@ test('sandbox catalog isolates tenants, hides secrets, bounds health and verifie
   const service = createProviderRegistry({ catalog, now: () => 1_800_000_000_000,
     authorize: ({ identity, tenantId }) => identity.tenantId === tenantId,
     resolveSecret: ({ tenantId }) => tenantId === a ? secret : null,
-    fetchHealth: async (url, options) => { requests.push({ url, options }); return { status: 200, body: 'private' }; },
+    fetchHealth: async (url, options) => { requests.push({ url, options }); return { status: 200, url, redirected: false, body: 'private' }; },
   });
   assert.deepEqual(await service.list({ identity: { tenantId: a }, tenantId: a }),
     [{ id: 'storage', environment: 'sandbox', signature: 'hmac-sha256-v1' }]);
@@ -22,6 +22,14 @@ test('sandbox catalog isolates tenants, hides secrets, bounds health and verifie
     { id: 'storage', healthy: true });
   assert.equal(requests[0].url, 'https://sandbox.example.test/health');
   assert.equal(requests[0].options.redirect, 'manual');
+  const redirecting = createProviderRegistry({ catalog, authorize: () => true,
+    resolveSecret: () => secret, fetchHealth: async url => ({ status: 200, url, redirected: true }) });
+  assert.deepEqual(await redirecting.health({ identity: { tenantId: a }, tenantId: a, providerId: 'storage' }),
+    { id: 'storage', healthy: false });
+  const swapped = createProviderRegistry({ catalog, authorize: () => true,
+    resolveSecret: () => secret, fetchHealth: async () => ({ status: 200, url: 'https://other.example.test/health', redirected: false }) });
+  assert.deepEqual(await swapped.health({ identity: { tenantId: a }, tenantId: a, providerId: 'storage' }),
+    { id: 'storage', healthy: false });
   const timestamp = '1800000000', body = Buffer.from('{"event":"ready"}');
   const signature = createHmac('sha256', secret).update(timestamp).update('.').update(body).digest('hex');
   assert.deepEqual(await service.verifyWebhook({ tenantId: a, providerId: 'storage', body, timestamp, signature }),

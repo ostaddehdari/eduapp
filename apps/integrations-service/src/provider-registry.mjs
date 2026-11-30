@@ -66,15 +66,17 @@ export function createProviderRegistry({ catalog, authorize, resolveSecret, fetc
       const controller = new AbortController();
       let timer;
       try {
+        const healthUrl = new URL(entry.healthPath, entry.endpoint).href;
         // The transport must not follow redirects or expose response data to a caller.
         const result = await Promise.race([
-          fetchHealth(new URL(entry.healthPath, entry.endpoint).href,
+          fetchHealth(healthUrl,
             { signal: controller.signal, redirect: 'manual', timeoutMs: entry.timeoutMs }),
           new Promise((_, reject) => { timer = setTimeout(() => {
             controller.abort(); reject(new Error('PROVIDER_TIMEOUT'));
           }, entry.timeoutMs); }),
         ]);
-        return Object.freeze({ id: entry.id, healthy: result?.status === 200 });
+        return Object.freeze({ id: entry.id, healthy: result?.status === 200 &&
+          result?.redirected === false && result?.url === healthUrl });
       } catch { return Object.freeze({ id: entry.id, healthy: false }); }
       finally { clearTimeout(timer); }
     },
