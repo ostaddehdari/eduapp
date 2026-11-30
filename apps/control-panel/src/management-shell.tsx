@@ -24,6 +24,7 @@ export function ManagementShell({ overview, role, demo, children }: {
 }) {
   const shell = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem('eduapp.sidebar.collapsed.v1') === 'true'; } catch { return false; }
   });
@@ -46,7 +47,7 @@ export function ManagementShell({ overview, role, demo, children }: {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const context = gsap.context(() => {
-      gsap.from('.management-dash-head, .management-dash-content .management-card', {
+      gsap.from('.management-dash-head, .management-summary-card, .management-dash-content .management-card', {
         opacity: 0, y: 14, duration: .42, stagger: .055, ease: 'power2.out', clearProps: 'all',
       });
     }, shell);
@@ -59,13 +60,35 @@ export function ManagementShell({ overview, role, demo, children }: {
   }, [collapsed, mobileOpen]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMobileOpen(false);
+    function onKeyboard(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        setSettingsOpen(false);
+      }
+      const target = event.target;
+      const typing = target instanceof HTMLElement && (target.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+      if ((event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) ||
+        (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey)) {
+        event.preventDefault();
+        setCollapsed(false);
+        setMobileOpen(true);
+        requestAnimationFrame(() => search.current?.focus());
+      }
     }
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [mobileOpen]);
+    window.addEventListener('keydown', onKeyboard);
+    return () => window.removeEventListener('keydown', onKeyboard);
+  }, []);
+
+  useEffect(() => {
+    const syncActive = () => {
+      const item = menuItems.find(value => '#' + value.target === window.location.hash);
+      if (item) setActive(item.key);
+    };
+    syncActive();
+    window.addEventListener('hashchange', syncActive);
+    return () => window.removeEventListener('hashchange', syncActive);
+  }, []);
 
   function saveMenu(value: MenuRole, keys: MenuKey[]) {
     setPreferences(previous => ({ ...previous, [value]: keys }));
@@ -85,9 +108,19 @@ export function ManagementShell({ overview, role, demo, children }: {
     });
   }
 
+  const summary = [
+    { label: 'مجموعه‌های در دسترس', value: overview.tenants.length, icon: Building2 },
+    { label: 'واحدهای مجموعه', value: overview.selected?.branches.length, icon: Activity },
+    { label: 'مدیران مجموعه', value: overview.selected?.managers.length, icon: Users },
+    { label: 'درخواست‌های باز', value: overview.selected?.approvals.filter(item => item.state === 'pending').length,
+      icon: ShieldCheck },
+  ];
+
   return <div className={'management-dashboard' + (collapsed ? ' is-collapsed' : '') + (mobileOpen ? ' is-open' : '')} ref={shell}>
     <button type="button" className="management-mobile-toggle" aria-expanded={mobileOpen} aria-controls="management-sidebar"
       onClick={() => setMobileOpen(value => !value)}><Menu size={20} /> <span>فهرست مدیریت</span></button>
+    {mobileOpen && <button type="button" className="management-sidebar-backdrop" aria-label="بستن فهرست مدیریت"
+      onClick={() => setMobileOpen(false)} />}
     <aside className="management-sidebar" ref={sidebar} id="management-sidebar" aria-label="فهرست مدیریت">
       <div className="management-sidebar-brand"><span className="management-brand-mark">E</span>
         <span className="management-sidebar-text"><strong>EduApp</strong><small>مرکز فرماندهی</small></span>
@@ -96,7 +129,7 @@ export function ManagementShell({ overview, role, demo, children }: {
           {collapsed ? <PanelRightOpen size={19} /> : <PanelRightClose size={19} />}</button>
       </div>
       <label className="management-menu-search"><Search size={17} /><span className="management-sidebar-text setup-visually-hidden">جست‌وجوی منو</span>
-        <input value={filter} onChange={event => setFilter(event.target.value)} placeholder="جست‌وجوی منو..." aria-label="جست‌وجوی منو" /></label>
+        <input ref={search} value={filter} onChange={event => setFilter(event.target.value)} placeholder="جست‌وجوی منو..." aria-label="جست‌وجوی منو" /></label>
       <p className="management-nav-label management-sidebar-text">فضای کاری</p>
       <nav aria-label="بخش‌های مجاز مدیریت" className="management-side-nav">
         {matches.map(key => {
@@ -142,11 +175,21 @@ export function ManagementShell({ overview, role, demo, children }: {
       <header className="management-dash-head" id="management-overview">
         <div><p className="management-eyebrow">داشبورد / {roleLabels[role]}</p>
           <h2>مرکز مدیریت EduApp</h2><p>{demo ? 'پیش‌نمایش تمرینی نقش‌ها' : 'نمای محدودهٔ دسترسی شما'}</p></div>
-        <div className="management-head-actions"><span className="management-live-dot">{demo ? 'حالت تمرینی' : 'اطلاعات حساب'}</span>
+        <div className="management-head-actions"><button type="button" className="management-header-search"
+          onClick={() => { setCollapsed(false); setMobileOpen(true); requestAnimationFrame(() => search.current?.focus()); }}
+          aria-label="جست‌وجو در منو"><Search size={17} /><span>جست‌وجوی منو</span><kbd>Ctrl K</kbd></button>
+          <span className="management-live-dot">{demo ? 'حالت تمرینی' : 'اطلاعات حساب'}</span>
           <span className="management-avatar" aria-label={overview.mode === 'platform' ? 'مالک پلتفرم' : 'مدیر مجموعه'}>
             {overview.mode === 'platform' ? 'پ' : 'م'}</span></div>
       </header>
-      <div className="management-dash-content">{children}</div>
+      <div className="management-dash-content">
+        <section className="management-summary" aria-label="شاخص‌های محدودهٔ دسترسی">
+          {summary.map(item => <div className="management-summary-card" key={item.label}>
+            <span className="management-summary-icon"><item.icon size={21} strokeWidth={1.8} /></span>
+            <span><small>{item.label}</small><strong>{item.value === undefined ? '—' :
+              new Intl.NumberFormat('fa-IR').format(item.value)}</strong></span>
+          </div>)}
+        </section>{children}</div>
     </div>
   </div>;
 }
