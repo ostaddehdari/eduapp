@@ -191,7 +191,7 @@ function Workspace({ overview, demo, role, select, perform }: WorkspaceProps) {
     }
   }
 
-  return <ManagementShell key={role} overview={overview} role={role}><div aria-busy={pending}>
+  return <ManagementShell key={role} overview={overview} role={role} demo={demo}><div aria-busy={pending}>
     <Card id="management-customers" title={overview.mode === 'platform' ? 'مشتریان مجاز' : 'مجموعهٔ فعال'}>
       {overview.tenants.length ? <ul className="management-customers">
         {overview.tenants.map(tenant => <li key={tenant.id}>

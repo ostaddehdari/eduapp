@@ -68,6 +68,14 @@ test('the management demo isolates sample scopes and requires a second sample re
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert(await page.getByText('اطلاعات و تأییدها نمونه‌اند').isVisible());
+  await page.getByRole('button', { name: 'فهرست مدیریت' }).click();
+  await page.getByRole('button', { name: 'چیدمان منوها' }).click();
+  await page.getByLabel('نقش موردنظر').selectOption('platform-reviewer');
+  await page.getByRole('checkbox', { name: 'سهمیه‌ها' }).uncheck();
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('eduapp.menu.v1.platform-reviewer'))),
+    ['overview', 'customers', 'branches', 'managers', 'approvals']);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('button', { name: 'فهرست مدیریت' }).getAttribute('aria-expanded'), 'false');
   const customerB = page.getByRole('button', { name: /مجموعهٔ باران/ });
   await customerB.click();
   await page.getByText('شعبهٔ آموزشی باران', { exact: true }).first().waitFor();
@@ -89,6 +97,9 @@ test('the management demo isolates sample scopes and requires a second sample re
   await page.getByRole('link', { name: 'مالک پلتفرم' }).click();
   await customerB.click();
   await page.getByLabel('نقش تمرینی').selectOption('reviewer');
+  await page.getByRole('button', { name: 'فهرست مدیریت' }).click();
+  assert.equal(await page.getByRole('navigation', { name: 'بخش‌های مجاز مدیریت' }).getByRole('link', { name: 'سهمیه‌ها' }).count(), 0);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'تأیید درخواست' }).click();
   await page.getByText('تأیید شد', { exact: true }).waitFor();
   assert.match(await customerB.innerText(), /معلق/);

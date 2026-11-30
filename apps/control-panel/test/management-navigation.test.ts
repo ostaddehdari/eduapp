@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availableMenu, readMenuPreference } from '../src/management-navigation';
+import { availableMenu, moveMenuItem, readMenuPreference } from '../src/management-navigation';
 
 test('organization role never receives sensitive platform approvals in its menu', () => {
   const allowed = availableMenu('organization', true, true);
   assert.equal(allowed.includes('approvals'), false);
   assert.equal(allowed.includes('overview'), true);
+});
+
+test('role menu order persists without duplicates or unauthorized items', () => {
+  const allowed = availableMenu('platform-reviewer', false, true);
+  const saved = readMenuPreference('platform-reviewer', allowed, {
+    getItem: () => '["approvals","customers","approvals","invented","overview"]',
+  });
+  assert.deepEqual(saved, ['overview', 'approvals', 'customers']);
+  assert.deepEqual(moveMenuItem(saved, 'approvals', 1), ['overview', 'customers', 'approvals']);
+  assert.deepEqual(moveMenuItem(saved, 'approvals', -1), saved);
+  assert.deepEqual(readMenuPreference('organization', availableMenu('organization', false, false), {
+    getItem: () => '["approvals","branches"]',
+  }), ['overview', 'branches']);
 });
 
 test('platform approval item requires a real permission and malformed preferences fail safely', () => {
