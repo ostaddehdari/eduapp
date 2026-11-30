@@ -4,25 +4,44 @@ import { gsap } from 'gsap';
 import { Activity, Building2, ChevronLeft, CircleHelp, LayoutDashboard, Menu, PanelRightClose,
   PanelRightOpen, Search, Settings2, ShieldCheck, Users, WalletCards } from 'lucide-react';
 import type { Overview } from './management-model';
-import { availableMenu, menuItems, readMenuPreference } from './management-navigation';
+import { availableMenu, menuItems, moveMenuItem, readMenuPreference } from './management-navigation';
 import type { MenuKey, MenuRole } from './management-navigation';
 
 const icons = { overview: LayoutDashboard, customers: Building2, branches: Activity,
   quotas: WalletCards, managers: Users, approvals: ShieldCheck };
 
-export function ManagementShell({ overview, role, children }: { overview: Overview; role: MenuRole; children: ReactNode }) {
+const roles: readonly MenuRole[] = ['platform-requester', 'platform-reviewer', 'organization'];
+const roleLabels: Record<MenuRole, string> = {
+  'platform-requester': 'درخواست‌دهندهٔ پلتفرم',
+  'platform-reviewer': 'بازبین پلتفرم',
+  organization: 'مدیر مجموعه',
+};
+const roleOptions = (value: MenuRole) => availableMenu(value,
+  value === 'platform-requester', value === 'platform-reviewer');
+
+export function ManagementShell({ overview, role, demo, children }: {
+  overview: Overview; role: MenuRole; demo: boolean; children: ReactNode;
+}) {
   const shell = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return window.localStorage.getItem('eduapp.sidebar.collapsed.v1') === 'true'; } catch { return false; }
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRole, setSettingsRole] = useState<MenuRole>(role);
   const [active, setActive] = useState<MenuKey>('overview');
   const [filter, setFilter] = useState('');
   const available = availableMenu(role, overview.selected?.permissions.requestStatusChange ?? false,
     overview.selected?.permissions.decideStatusChange ?? false);
-  const [visible, setVisible] = useState<MenuKey[]>(() => readMenuPreference(role, available, window.localStorage));
-  const shown = available.filter(key => key === 'overview' || visible.includes(key));
+  const [preferences, setPreferences] = useState<Record<MenuRole, MenuKey[]>>(() => {
+    return Object.fromEntries(roles.map(value =>
+      [value, readMenuPreference(value, roleOptions(value), window.localStorage)])) as Record<MenuRole, MenuKey[]>;
+  });
+  const shown = preferences[role].filter(key => available.includes(key));
   const matches = shown.filter(key => menuItems.find(item => item.key === key)?.label.includes(filter.trim()));
+  const editable = roleOptions(settingsRole);
+  const selectedMenu = preferences[settingsRole].filter(key => editable.includes(key));
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -39,11 +58,31 @@ export function ManagementShell({ overview, role, children }: { overview: Overvi
     gsap.fromTo(sidebar.current, { opacity: .75 }, { opacity: 1, duration: .22, clearProps: 'opacity' });
   }, [collapsed, mobileOpen]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileOpen(false);
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
+
+  function saveMenu(value: MenuRole, keys: MenuKey[]) {
+    setPreferences(previous => ({ ...previous, [value]: keys }));
+    try { window.localStorage.setItem('eduapp.menu.v1.' + value, JSON.stringify(keys)); } catch { /* Storage can be disabled. */ }
+  }
+
   function toggle(key: MenuKey) {
     if (key === 'overview') return;
-    const next = visible.includes(key) ? visible.filter(value => value !== key) : [...visible, key];
-    setVisible(next);
-    try { window.localStorage.setItem('eduapp.menu.v1.' + role, JSON.stringify(next)); } catch { /* Storage can be disabled. */ }
+    const next = selectedMenu.includes(key) ? selectedMenu.filter(value => value !== key) : [...selectedMenu, key];
+    saveMenu(settingsRole, next);
+  }
+
+  function changeCollapsed() {
+    setCollapsed(value => {
+      try { window.localStorage.setItem('eduapp.sidebar.collapsed.v1', String(!value)); } catch { /* Storage can be disabled. */ }
+      return !value;
+    });
   }
 
   return <div className={'management-dashboard' + (collapsed ? ' is-collapsed' : '') + (mobileOpen ? ' is-open' : '')} ref={shell}>
@@ -53,7 +92,7 @@ export function ManagementShell({ overview, role, children }: { overview: Overvi
       <div className="management-sidebar-brand"><span className="management-brand-mark">E</span>
         <span className="management-sidebar-text"><strong>EduApp</strong><small>مرکز فرماندهی</small></span>
         <button type="button" className="management-icon-button management-collapse" aria-label={collapsed ? 'بازکردن نوار کناری' : 'جمع‌کردن نوار کناری'}
-          aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>
+          aria-expanded={!collapsed} onClick={changeCollapsed}>
           {collapsed ? <PanelRightOpen size={19} /> : <PanelRightClose size={19} />}</button>
       </div>
       <label className="management-menu-search"><Search size={17} /><span className="management-sidebar-text setup-visually-hidden">جست‌وجوی منو</span>
@@ -72,22 +111,38 @@ export function ManagementShell({ overview, role, children }: { overview: Overvi
       </nav>
       <div className="management-sidebar-bottom">
         <button type="button" className="management-side-setting" aria-expanded={settingsOpen} aria-controls="management-menu-settings"
-          onClick={() => setSettingsOpen(value => !value)} title="تنظیم منو"><Settings2 size={19}/><span className="management-sidebar-text">تنظیم منوی نقش</span></button>
+          onClick={() => { setSettingsOpen(value => !value); setCollapsed(false); }} title="تنظیم منو"><Settings2 size={19}/><span className="management-sidebar-text">چیدمان منوها</span></button>
         {settingsOpen && <fieldset id="management-menu-settings" className="management-menu-settings management-sidebar-text">
-          <legend>نمایش گزینه‌ها برای {role === 'organization' ? 'مدیر مجموعه' : role === 'platform-reviewer' ? 'بازبین' : 'مالک پلتفرم'}</legend>
-          {available.filter(key => key !== 'overview').map(key => <label key={key}>
-            <input type="checkbox" checked={shown.includes(key)} onChange={() => toggle(key)} />
-            {menuItems.find(item => item.key === key)?.label}</label>)}
-          <small>تنظیم نمایش این مرورگر است؛ مجوزها در سرور بررسی می‌شوند.</small>
+          <legend>چیدمان منو برای هر نقش</legend>
+          {demo && <label className="management-role-picker">نقش موردنظر
+            <select value={settingsRole} onChange={event => setSettingsRole(event.currentTarget.value as MenuRole)}>
+              {roles.map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}
+            </select></label>}
+          {!demo && <p>{roleLabels[role]}</p>}
+          {editable.filter(key => key !== 'overview').map(key => {
+            const index = selectedMenu.indexOf(key);
+            return <div className="management-menu-setting-row" key={key}>
+              <label><input type="checkbox" checked={index !== -1} onChange={() => toggle(key)} />
+                {menuItems.find(item => item.key === key)?.label}</label>
+              <span className="management-menu-order">
+                <button type="button" aria-label={'انتقال ' + menuItems.find(item => item.key === key)?.label + ' به بالا'}
+                  disabled={index <= 1} onClick={() => saveMenu(settingsRole, moveMenuItem(selectedMenu, key, -1))}>↑</button>
+                <button type="button" aria-label={'انتقال ' + menuItems.find(item => item.key === key)?.label + ' به پایین'}
+                  disabled={index === -1 || index === selectedMenu.length - 1} onClick={() => saveMenu(settingsRole, moveMenuItem(selectedMenu, key, 1))}>↓</button>
+              </span>
+            </div>;
+          })}
+          <button type="button" className="management-menu-reset" onClick={() => saveMenu(settingsRole, [...editable])}>بازنشانی این نقش</button>
+          <small>این چیدمان فقط در این مرورگر ذخیره می‌شود. مجوزهای واقعی را سرور تعیین می‌کند.</small>
         </fieldset>}
         <a className="management-help" href="#management-overview" title="راهنمای پنل"><CircleHelp size={19}/><span className="management-sidebar-text">راهنمای پنل</span></a>
       </div>
     </aside>
     <div className="management-dash-body">
       <header className="management-dash-head" id="management-overview">
-        <div><p className="management-eyebrow">داشبورد / {overview.mode === 'platform' ? 'مالک پلتفرم' : 'مدیر مجموعه'}</p>
-          <h2>صبح بخیر، به مرکز مدیریت خوش آمدید</h2><p>نمای یکپارچهٔ محدودهٔ دسترسی شما</p></div>
-        <div className="management-head-actions"><span className="management-live-dot">وضعیت به‌روز</span>
+        <div><p className="management-eyebrow">داشبورد / {roleLabels[role]}</p>
+          <h2>مرکز مدیریت EduApp</h2><p>{demo ? 'پیش‌نمایش تمرینی نقش‌ها' : 'نمای محدودهٔ دسترسی شما'}</p></div>
+        <div className="management-head-actions"><span className="management-live-dot">{demo ? 'حالت تمرینی' : 'اطلاعات حساب'}</span>
           <span className="management-avatar" aria-label={overview.mode === 'platform' ? 'مالک پلتفرم' : 'مدیر مجموعه'}>
             {overview.mode === 'platform' ? 'پ' : 'م'}</span></div>
       </header>

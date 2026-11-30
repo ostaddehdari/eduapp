@@ -20,6 +20,18 @@ export function readMenuPreference(role: MenuRole, available: readonly MenuKey[]
   try {
     const saved: unknown = JSON.parse(storage.getItem('eduapp.menu.v1.' + role) ?? 'null');
     if (!Array.isArray(saved)) return [...available];
-    return available.filter(key => key === 'overview' || saved.includes(key));
+    const allowed = new Set(available);
+    return ['overview', ...saved.filter((key): key is MenuKey =>
+      typeof key === 'string' && key !== 'overview' && allowed.has(key as MenuKey))]
+      .filter((key, index, keys) => keys.indexOf(key) === index) as MenuKey[];
   } catch { return [...available]; }
+}
+
+export function moveMenuItem(keys: readonly MenuKey[], key: MenuKey, direction: -1 | 1): MenuKey[] {
+  const current = keys.indexOf(key);
+  const next = current + direction;
+  if (key === 'overview' || current <= 0 || next <= 0 || next >= keys.length) return [...keys];
+  const ordered = [...keys];
+  [ordered[current], ordered[next]] = [ordered[next]!, ordered[current]!];
+  return ordered;
 }

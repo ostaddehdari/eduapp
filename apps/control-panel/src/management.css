@@ -33,6 +33,15 @@ body:has(.management-main) .edu-header { display: none; }
 .management-menu-settings legend { padding-inline: .2rem; }
 .management-menu-settings label { display: flex; gap: .5rem; align-items: center; margin-block: .45rem; }
 .management-menu-settings small { color: #bdcde0; line-height: 1.5; display: block; }
+.management-menu-settings p { margin: .4rem 0; color: #d8e2f3; }
+.management-role-picker { display: grid !important; gap: .3rem !important; }
+.management-role-picker select { width: 100%; min-height: 2.3rem; border: 1px solid #ffffff55; border-radius: .5rem; padding: .3rem; background: #1c3456; color: white; font: inherit; }
+.management-menu-setting-row { display: flex; align-items: center; justify-content: space-between; gap: .3rem; min-height: 2.4rem; }
+.management-menu-setting-row label { margin: 0; min-width: 0; }
+.management-menu-order { display: flex; gap: .1rem; }
+.management-menu-order button, .management-menu-reset { border: 1px solid #ffffff44; border-radius: .4rem; background: #ffffff13; color: white; cursor: pointer; min-width: 1.7rem; min-height: 1.7rem; }
+.management-menu-order button:disabled { opacity: .35; cursor: default; }
+.management-menu-reset { margin: .7rem 0; padding: .3rem .6rem; }
 .management-dash-body { min-width: 0; }
 .management-dash-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 7rem; padding: 1.2rem clamp(1rem, 3vw, 2.4rem); background: white; border-bottom: 1px solid #e4eaf2; }
 .management-dash-head h2 { font-size: clamp(1.17rem, 2.2vw, 1.65rem); color: #152542; margin: .2rem 0; }
