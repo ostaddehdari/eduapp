@@ -87,7 +87,19 @@ export function createProviderRegistry({ catalog, authorize, resolveSecret, fetc
           typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) invalid('INVALID_SIGNATURE');
       const elapsed = Math.abs(now() - Number(timestamp) * 1000);
       if (!Number.isFinite(elapsed) || elapsed > 300_000) invalid('STALE_WEBHOOK');
-      const secret = await resolveSecret({ tenantId, providerId, reference: entry.secretRef });
+      const controller = new AbortController();
+      let timer;
+      let secret;
+      try {
+        secret = await Promise.race([
+          Promise.resolve().then(() => resolveSecret({ tenantId, providerId,
+            reference: entry.secretRef, signal: controller.signal })),
+          new Promise((_, reject) => { timer = setTimeout(() => {
+            controller.abort(); reject(new Error('PROVIDER_UNAVAILABLE'));
+          }, entry.timeoutMs); }),
+        ]);
+      } catch { invalid('PROVIDER_UNAVAILABLE'); }
+      finally { clearTimeout(timer); }
       if (!Buffer.isBuffer(secret) || secret.length < 32) invalid('PROVIDER_UNAVAILABLE');
       const expected = createHmac('sha256', secret).update(timestamp).update('.').update(body).digest();
       if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) invalid('INVALID_SIGNATURE');
