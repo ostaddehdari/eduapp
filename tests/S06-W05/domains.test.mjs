@@ -34,6 +34,17 @@ test('global domain reservation, DNS proof, TLS and host spoofing guard', { time
     { host: reserved.host, status: 'verified' });
   const custom = await service.reserve({ identity: b, siteId: siteB, customDomain: 'Example.ORG' });
   assert.equal(custom.host, 'example.org');
+  let entered, releaseDns;
+  const dnsStarted = new Promise(resolve => { entered = resolve; });
+  const dnsPending = new Promise(resolve => { releaseDns = resolve; });
+  const nonblocking = createDomainService({ pool, baseDomain: 'sites.example.test',
+    authorize: () => true, resolveTxt: () => { entered(); return dnsPending; }, verifyTls: () => true });
+  const verifying = nonblocking.verify({ identity: b, domainId: custom.domainId });
+  await dnsStarted;
+  // An external DNS query must not keep the domain row locked across I/O.
+  await admin.query('SELECT id FROM sites_content.domains WHERE id=$1 FOR UPDATE NOWAIT', [custom.domainId]);
+  releaseDns([custom.txtValue]);
+  assert.deepEqual(await verifying, { host: 'example.org', status: 'verified' });
   await assert.rejects(service.reserve({ identity: a, siteId: siteA, customDomain: 'example.org' }), /HOST_UNAVAILABLE/);
   assert.equal(normalizeHost('ExAmPlE.Org'), 'example.org');
   for (const bad of ['example.org:443','example.org,evil.test','127.0.0.1','*.example.org',

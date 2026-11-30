@@ -88,3 +88,25 @@ test('production storage probes anonymous access before serving and fails closed
   await assert.rejects(publicStore.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
   await assert.rejects(publicStore.get(key), /BUCKET_PRIVACY_UNVERIFIED/);
 });
+
+test('production privacy probe expires and a later failed probe revokes access', async () => {
+  let current = new Date('2026-11-30T00:00:00Z');
+  let publicRead = false;
+  let probe;
+  const store = createS3Storage({ endpoint: 'https://s3.example.test/', bucket: 'private-assets',
+    region: 'us-east-1', accessKey: 'fixture', secretKey: 'fixture-secret', environment: 'production',
+    now: () => current, fetchImpl: async (_url, options) => {
+      if (options.method === 'PUT') probe = options.body;
+      if (options.method === 'GET') return new Response(options.headers ? probe : null,
+        { status: options.headers ? 200 : publicRead ? 200 : 403 });
+      return new Response(null, { status: 204 });
+    } });
+  assert.equal(await store.verifyPrivateBucket(), true);
+  current = new Date(current.getTime() + 299_999);
+  await store.get(`tenants/${randomUUID()}/${'d'.repeat(48)}`);
+  current = new Date(current.getTime() + 1);
+  await assert.rejects(store.get(`tenants/${randomUUID()}/${'d'.repeat(48)}`), /BUCKET_PRIVACY_UNVERIFIED/);
+  publicRead = true;
+  await assert.rejects(store.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
+  await assert.rejects(store.put(`tenants/${randomUUID()}/${'d'.repeat(48)}`, Buffer.from('x')), /BUCKET_PRIVACY_UNVERIFIED/);
+});

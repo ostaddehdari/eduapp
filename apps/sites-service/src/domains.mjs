@@ -70,21 +70,32 @@ export function createDomainService({ pool, authorize, resolveTxt, verifyTls, ba
   }
   async function verify({ identity, domainId }) {
     if (!uuid(domainId)) fail('INVALID_REQUEST');
-    return tx.run(identity.tenantId, async db => {
+    async function readAuthorized(db, lock) {
       const { rows: [row] } = await db.query(`SELECT * FROM sites_content.domains
-        WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, [identity.tenantId,domainId]);
+        WHERE tenant_id=$1 AND id=$2 ${lock ? 'FOR UPDATE' : ''}`, [identity.tenantId,domainId]);
       if (!row) fail('NOT_FOUND');
       const { rows: [site] } = await db.query(`SELECT org_unit_id,brand_owner_id FROM sites_content.sites
         WHERE tenant_id=$1 AND id=$2`, [identity.tenantId,row.site_id]);
       if (!site || !uuid(identity?.actorId) || identity.scope !== identity.tenantId ||
         site.brand_owner_id !== identity.actorId || await authorize({ identity,
           tenantId: identity.tenantId, orgUnitId: site.org_unit_id, action: 'sites.domain.verify' }) !== true) fail('FORBIDDEN');
+      return row;
+    }
+    const original = await tx.run(identity.tenantId, db => readAuthorized(db, false));
+    if (original.proof_status === 'verified') return { host: original.host_normalized, status: 'verified' };
+    if (original.proof_status !== 'reserved' || now().getTime() - new Date(original.reserved_at).getTime() > 30 * 60_000)
+      fail('PROOF_EXPIRED');
+    // External DNS and TLS requests must not hold a database connection or row lock.
+    const values = await boundedProof(resolveTxt, `_eduapp-verification.${original.host_normalized}`);
+    if (!Array.isArray(values) || !values.includes(`eduapp=${original.challenge}`)) fail('DNS_PROOF_FAILED');
+    if (await boundedProof(verifyTls, original.host_normalized) !== true) fail('TLS_NOT_READY');
+    return tx.run(identity.tenantId, async db => {
+      const row = await readAuthorized(db, true);
+      if (row.host_normalized !== original.host_normalized || row.challenge !== original.challenge ||
+        new Date(row.reserved_at).getTime() !== new Date(original.reserved_at).getTime()) fail('PROOF_CHANGED');
       if (row.proof_status === 'verified') return { host: row.host_normalized, status: 'verified' };
       if (row.proof_status !== 'reserved' || now().getTime() - new Date(row.reserved_at).getTime() > 30 * 60_000)
         fail('PROOF_EXPIRED');
-      const values = await boundedProof(resolveTxt, `_eduapp-verification.${row.host_normalized}`);
-      if (!Array.isArray(values) || !values.includes(`eduapp=${row.challenge}`)) fail('DNS_PROOF_FAILED');
-      if (await boundedProof(verifyTls, row.host_normalized) !== true) fail('TLS_NOT_READY');
       await db.query(`UPDATE sites_content.domains SET proof_status='verified',
         verified_at=statement_timestamp(),tls_checked_at=statement_timestamp()
         WHERE tenant_id=$1 AND id=$2`, [identity.tenantId,domainId]);

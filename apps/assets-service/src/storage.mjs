@@ -56,7 +56,7 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
   if (!endpoint || !bucket || !region || !accessKey || !secretKey ||
     (environment === 'production' && new URL(endpoint).protocol !== 'https:') ||
     !['production', 'staging', 'test', 'development'].includes(environment)) throw new Error('INVALID_STORAGE_CONFIG');
-  let privacyVerified = false;
+  let privacyVerifiedAt = 0;
   async function request(method, key, body) {
     const signed = signedRequest({ method, endpoint, bucket, key, body, accessKey, secretKey, region, now: now() });
     const response = await fetchImpl(signed.url, { method, headers: signed.headers, body, redirect: 'error', signal: AbortSignal.timeout(15_000) });
@@ -64,11 +64,13 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
     return response;
   }
   const requireVerified = () => {
-    if (environment === 'production' && !privacyVerified) throw new Error('BUCKET_PRIVACY_UNVERIFIED');
+    const age = now().getTime() - privacyVerifiedAt;
+    if (environment === 'production' && (!privacyVerifiedAt || age < 0 || age >= 300_000))
+      throw new Error('BUCKET_PRIVACY_UNVERIFIED');
   };
   return Object.freeze({ name: 's3',
     async verifyPrivateBucket() {
-      privacyVerified = false;
+      privacyVerifiedAt = 0;
       const key = `tenants/${randomUUID()}/${randomBytes(24).toString('hex')}`;
       const bytes = randomBytes(32);
       await request('PUT', key, bytes);
@@ -79,13 +81,14 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
           accessKey, secretKey, region, now: now() });
         const anonymous = await fetchImpl(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15_000) });
         if (![401, 403].includes(anonymous.status)) throw new Error('BUCKET_PUBLIC_OR_UNVERIFIED');
-        privacyVerified = true;
       } finally {
         try { await request('DELETE', key); } catch (error) {
-          privacyVerified = false;
+          privacyVerifiedAt = 0;
           throw error;
         }
       }
+      // Privacy can change outside the service; never keep a successful probe forever.
+      privacyVerifiedAt = now().getTime();
       return true;
     },
     async put(key, bytes) { requireVerified(); await request('PUT', key, bytes); },

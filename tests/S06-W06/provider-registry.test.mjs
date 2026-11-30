@@ -47,4 +47,14 @@ test('sandbox catalog isolates tenants, hides secrets, bounds health and verifie
     authorize: () => true, resolveSecret: () => secret, fetchHealth: () => new Promise(() => {}) });
   assert.deepEqual(await slow.health({ identity: { tenantId: a }, tenantId: a, providerId: 'storage' }),
     { id: 'storage', healthy: false });
+  let aborted = false;
+  const stuckSecret = createProviderRegistry({ catalog: [{ ...catalog[0], timeoutMs: 250 }],
+    now: () => 1_800_000_000_000, authorize: () => true, fetchHealth: async () => ({ status: 200 }),
+    resolveSecret: ({ signal }) => {
+      signal.addEventListener('abort', () => { aborted = true; }, { once: true });
+      return new Promise(() => {});
+    } });
+  await assert.rejects(stuckSecret.verifyWebhook({ tenantId: a, providerId: 'storage', body,
+    timestamp, signature }), /PROVIDER_UNAVAILABLE/);
+  assert.equal(aborted, true);
 });
