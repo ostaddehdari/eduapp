@@ -25,6 +25,9 @@ test('global domain reservation, DNS proof, TLS and host spoofing guard', { time
   await assert.rejects(service.verify({ identity: b, domainId: reserved.domainId }), /NOT_FOUND/);
   await assert.rejects(service.verify({ identity: a, domainId: reserved.domainId }), /DNS_PROOF_FAILED/);
   txt.set(reserved.txtName, [reserved.txtValue]);
+  const timed = createDomainService({ pool, baseDomain: 'sites.example.test', proofTimeoutMs: 100,
+    authorize: () => true, resolveTxt: () => new Promise(() => {}), verifyTls: async () => true });
+  await assert.rejects(timed.verify({ identity: a, domainId: reserved.domainId }), /PROOF_CHECK_TIMEOUT/);
   await assert.rejects(service.verify({ identity: a, domainId: reserved.domainId }), /TLS_NOT_READY/);
   tls = true;
   assert.deepEqual(await service.verify({ identity: a, domainId: reserved.domainId }),

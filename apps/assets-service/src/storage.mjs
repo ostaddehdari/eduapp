@@ -73,6 +73,8 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
       const bytes = randomBytes(32);
       await request('PUT', key, bytes);
       try {
+        const restored = Buffer.from(await (await request('GET', key)).arrayBuffer());
+        if (digest(restored) !== digest(bytes)) throw new Error('STORAGE_PROBE_MISMATCH');
         const { url } = signedRequest({ method: 'GET', endpoint, bucket, key,
           accessKey, secretKey, region, now: now() });
         const anonymous = await fetchImpl(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15_000) });

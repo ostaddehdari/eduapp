@@ -18,11 +18,25 @@ export function normalizeHost(raw) {
 }
 
 export function createDomainService({ pool, authorize, resolveTxt, verifyTls, baseDomain,
-  now = () => new Date() }) {
+  now = () => new Date(), proofTimeoutMs = 5000 }) {
   if (typeof pool?.connect !== 'function' || [authorize,resolveTxt,verifyTls].some(fn => typeof fn !== 'function'))
     throw new TypeError('Domain service requires auth, DNS and TLS verifiers');
+  if (!Number.isInteger(proofTimeoutMs) || proofTimeoutMs < 100 || proofTimeoutMs > 5000)
+    fail('INVALID_PROOF_TIMEOUT');
   const base = normalizeHost(baseDomain);
   const tx = createTenantTransactions(pool);
+  async function boundedProof(fn, host) {
+    const controller = new AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(() => fn(host, { signal: controller.signal })),
+        new Promise((_, reject) => { timer = setTimeout(() => {
+          controller.abort(); reject(new Error('PROOF_CHECK_TIMEOUT'));
+        }, proofTimeoutMs); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
   async function siteFor(identity, siteId, action) {
     if (!uuid(identity?.tenantId) || identity.scope !== identity.tenantId || !uuid(identity.actorId) || !uuid(siteId)) fail('FORBIDDEN');
     const site = await tx.run(identity.tenantId, async db => (await db.query(`SELECT id,org_unit_id,brand_owner_id
@@ -68,9 +82,9 @@ export function createDomainService({ pool, authorize, resolveTxt, verifyTls, ba
       if (row.proof_status === 'verified') return { host: row.host_normalized, status: 'verified' };
       if (row.proof_status !== 'reserved' || now().getTime() - new Date(row.reserved_at).getTime() > 30 * 60_000)
         fail('PROOF_EXPIRED');
-      const values = await resolveTxt(`_eduapp-verification.${row.host_normalized}`);
+      const values = await boundedProof(resolveTxt, `_eduapp-verification.${row.host_normalized}`);
       if (!Array.isArray(values) || !values.includes(`eduapp=${row.challenge}`)) fail('DNS_PROOF_FAILED');
-      if (await verifyTls(row.host_normalized) !== true) fail('TLS_NOT_READY');
+      if (await boundedProof(verifyTls, row.host_normalized) !== true) fail('TLS_NOT_READY');
       await db.query(`UPDATE sites_content.domains SET proof_status='verified',
         verified_at=statement_timestamp(),tls_checked_at=statement_timestamp()
         WHERE tenant_id=$1 AND id=$2`, [identity.tenantId,domainId]);

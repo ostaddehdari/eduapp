@@ -9,9 +9,15 @@ test('public delivery denies private records, another tenant, unapproved POC and
   let record = { id: assetId, tenantId: tenantA, privacy: 'private', scanStatus: 'clean',
     storageProvider: 'public-origin', objectKey: key };
   let approved = false;
-  assert.throws(() => createPublicDelivery({ baseUrl: 'http://cdn.example.test/', approvedPoc: () => true,
+  assert.throws(() => createPublicDelivery({ baseUrl: 'http://cdn.example.test/', privateOrigin: 'https://s3.example.test/', approvedPoc: () => true,
     lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
-  const delivery = createPublicDelivery({ baseUrl: 'https://cdn.example.test/', approvedPoc: async () => approved,
+  assert.throws(() => createPublicDelivery({ baseUrl: 'https://s3.example.test/', privateOrigin: 'https://s3.example.test/',
+    approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
+  assert.throws(() => createPublicDelivery({ baseUrl: 'https://127.0.0.1/', privateOrigin: 'https://s3.example.test/',
+    approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
+  assert.throws(() => createPublicDelivery({ baseUrl: 'https://[::1]/', privateOrigin: 'https://s3.example.test/',
+    approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
+  const delivery = createPublicDelivery({ baseUrl: 'https://cdn.example.test/', privateOrigin: 'https://s3.example.test/', approvedPoc: async () => approved,
     lookup: async () => record, authorize: ({ identity, tenantId }) => identity?.allowed === tenantId });
   const identityA = { allowed: tenantA };
   const identityB = { allowed: tenantB };

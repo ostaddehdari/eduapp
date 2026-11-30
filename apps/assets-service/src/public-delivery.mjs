@@ -1,13 +1,22 @@
+import { isIP } from 'node:net';
+
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const fail = code => { throw new Error(code); };
 
 /** A public origin must be disjoint from the tenant-private object namespace. */
-export function createPublicDelivery({ baseUrl, approvedPoc, lookup, authorize }) {
+export function createPublicDelivery({ baseUrl, privateOrigin, approvedPoc, lookup, authorize }) {
   if (typeof approvedPoc !== 'function' || typeof lookup !== 'function' || typeof authorize !== 'function')
     fail('INVALID_PUBLIC_DELIVERY_CONFIG');
-  const base = new URL(baseUrl);
+  let base, privateBase;
+  try { base = new URL(baseUrl); privateBase = new URL(privateOrigin); }
+  catch { fail('INVALID_PUBLIC_ORIGIN'); }
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash ||
-    base.pathname !== '/' || !base.hostname) fail('INVALID_PUBLIC_ORIGIN');
+    base.pathname !== '/' || !base.hostname || !base.hostname.includes('.') ||
+    base.hostname.startsWith('[') || base.hostname.endsWith('.') || isIP(base.hostname) ||
+    base.hostname === 'localhost' || base.hostname.endsWith('.localhost') || base.hostname.endsWith('.local') ||
+    base.hostname === privateBase.hostname ||
+    privateBase.username || privateBase.password || !['http:', 'https:'].includes(privateBase.protocol))
+    fail('INVALID_PUBLIC_ORIGIN');
   return Object.freeze({ async urlFor({ identity, tenantId, assetId }) {
     if (!uuid(tenantId) || !uuid(assetId) ||
       await authorize({ identity, tenantId, action: 'assets.public.publish' }) !== true) fail('FORBIDDEN');
