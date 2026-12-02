@@ -57,7 +57,7 @@ test('paid seats require owner approval, exact scope and expiry; revocation is i
     return sub.id;
   }
   const paid = await order(tenantA, 'paid'), pending = await order(tenantB, 'pending_payment');
-  let instant = new Date('2026-11-28T12:00:00Z');
+  let instant = new Date(Date.now() + 60_000);
   let currentOwnerA = ownerA;
   const service = createDelegationService({ pool, now: () => instant,
     resolveOwner: async ({ tenantId }) => tenantId === tenantA ? currentOwnerA : ownerB,
@@ -68,7 +68,7 @@ test('paid seats require owner approval, exact scope and expiry; revocation is i
   const person = (tenantId, actorId, extra = {}) => ({ tenantId, scope: tenantId, actorId, ...extra });
   const purchaser = person(tenantA, randomUUID(), { canBuy: true });
   const target = person(tenantA, delegate);
-  const expiresAt = '2026-12-01T12:00:00Z';
+  const expiresAt = new Date(instant.getTime() + 3 * 86_400_000).toISOString();
   await assert.rejects(service.request({ identity: person(tenantB, ownerB, { canBuy: true }), subscriptionId: pending,
     delegateIdentityId: delegate, scopeOrgId: scopeA, expiresAt, requestKey: randomUUID() }), { message: 'NOT_FOUND' });
   const key = randomUUID();
