@@ -36,8 +36,11 @@ export function ManagementShell({ overview, role, demo, children }: {
   const available = availableMenu(role, overview.selected?.permissions.requestStatusChange ?? false,
     overview.selected?.permissions.decideStatusChange ?? false);
   const [preferences, setPreferences] = useState<Record<MenuRole, MenuKey[]>>(() => {
+    let storage: Pick<Storage, 'getItem'>;
+    try { storage = window.localStorage; }
+    catch { storage = { getItem: () => null }; }
     return Object.fromEntries(roles.map(value =>
-      [value, readMenuPreference(value, roleOptions(value), window.localStorage)])) as Record<MenuRole, MenuKey[]>;
+      [value, readMenuPreference(value, roleOptions(value), storage)])) as Record<MenuRole, MenuKey[]>;
   });
   const shown = preferences[role].filter(key => available.includes(key));
   const matches = shown.filter(key => menuItems.find(item => item.key === key)?.label.includes(filter.trim()));

@@ -13,7 +13,8 @@ const choices = query.getAll('school');
 const schoolQuery = choices.length > 1 ? choices : choices[0];
 const school = readSchoolPreview(schoolQuery);
 const showOnboarding = query.get('view') === 'onboarding';
-const showManagement = query.get('view') === 'management';
+const showSchool = query.get('view') === 'school' || (query.has('school') && !showOnboarding && query.get('view') !== 'management');
+const showManagement = !showOnboarding && !showSchool;
 const changed = formatPersianTimestamp(school?.updatedAt);
 
 createRoot(root).render(
@@ -21,9 +22,9 @@ createRoot(root).render(
     <a className="edu-skip" href="#main">رفتن به محتوای اصلی</a>
     <header className="edu-header">
       <div className="edu-frame edu-bar">
-        <a className="edu-brand" href="./" lang="en" dir="ltr">EduApp</a>
+        <a className="edu-brand" href="?view=management" lang="en" dir="ltr">EduApp</a>
         <nav className="edu-nav" aria-label="ناوبری پنل">
-          <a href={showOnboarding || showManagement ? './' : '#school-preview'}>نمای کلی</a>
+          <a href="?view=school" aria-current={showSchool ? 'page' : undefined}>نمای مدرسه</a>
           <a href="?view=onboarding" aria-current={showOnboarding ? 'page' : undefined}>راه‌اندازی مدرسه</a>
           <a href="?view=management" aria-current={showManagement ? 'page' : undefined}>مدیریت مجموعه</a>
         </nav>
