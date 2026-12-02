@@ -39,3 +39,15 @@ test('blocked browser storage falls back to the allowed role menu', () => {
     getItem: () => { throw new Error('Storage disabled'); },
   }), allowed);
 });
+
+test('each role reads only its own menu preference', () => {
+  const saved = new Map([
+    ['eduapp.menu.v1.organization', '["branches","customers"]'],
+    ['eduapp.menu.v1.platform-reviewer', '["approvals","customers"]'],
+  ]);
+  const storage = { getItem: (key: string) => saved.get(key) ?? null };
+  assert.deepEqual(readMenuPreference('organization', availableMenu('organization', false, false), storage),
+    ['overview', 'branches', 'customers']);
+  assert.deepEqual(readMenuPreference('platform-reviewer', availableMenu('platform-reviewer', false, true), storage),
+    ['overview', 'approvals', 'customers']);
+});
