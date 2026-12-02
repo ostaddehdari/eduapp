@@ -57,6 +57,7 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
     (environment === 'production' && new URL(endpoint).protocol !== 'https:') ||
     !['production', 'staging', 'test', 'development'].includes(environment)) throw new Error('INVALID_STORAGE_CONFIG');
   let privacyVerifiedAt = 0;
+  let probeRevision = 0;
   async function request(method, key, body) {
     const signed = signedRequest({ method, endpoint, bucket, key, body, accessKey, secretKey, region, now: now() });
     const response = await fetchImpl(signed.url, { method, headers: signed.headers, body, redirect: 'error', signal: AbortSignal.timeout(15_000) });
@@ -70,6 +71,7 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
   };
   return Object.freeze({ name: 's3',
     async verifyPrivateBucket() {
+      const revision = ++probeRevision;
       privacyVerifiedAt = 0;
       const key = `tenants/${randomUUID()}/${randomBytes(24).toString('hex')}`;
       const bytes = randomBytes(32);
@@ -88,6 +90,7 @@ export function createS3Storage({ endpoint, bucket, region, accessKey, secretKey
         }
       }
       // Privacy can change outside the service; never keep a successful probe forever.
+      if (revision !== probeRevision) throw new Error('BUCKET_PRIVACY_UNVERIFIED');
       privacyVerifiedAt = now().getTime();
       return true;
     },

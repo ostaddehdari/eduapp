@@ -11,7 +11,7 @@ function publicHttps(value) {
   try { url = new URL(value); } catch { invalid('INVALID_PROVIDER_ENDPOINT'); }
   const host = url.hostname.toLowerCase();
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
-      url.port || url.pathname !== '/' || !host.includes('.') || isIP(host) ||
+      url.port || url.pathname !== '/' || !host.includes('.') || host.endsWith('.') || isIP(host) ||
       host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
     invalid('INVALID_PROVIDER_ENDPOINT');
   }
