@@ -178,7 +178,9 @@ export function ManagementShell({ overview, role, demo, children }: {
       <header className="management-dash-head" id="management-overview">
         <div><p className="management-eyebrow">داشبورد / {roleLabels[role]}</p>
           <h2>مرکز مدیریت EduApp</h2><p>{demo ? 'پیش‌نمایش تمرینی نقش‌ها' : 'نمای محدودهٔ دسترسی شما'}</p></div>
-        <div className="management-head-actions"><button type="button" className="management-header-search"
+        <div className="management-head-actions"><nav className="management-head-links" aria-label="پیوندهای سریع پنل">
+          <a href="?view=school">نمای مدرسه</a><a href="?view=onboarding">راه‌اندازی مدرسه</a>
+        </nav><button type="button" className="management-header-search"
           onClick={() => { setCollapsed(false); setMobileOpen(true); requestAnimationFrame(() => search.current?.focus()); }}
           aria-label="جست‌وجو در منو"><Search size={17} /><span>جست‌وجوی منو</span><kbd>Ctrl K</kbd></button>
           <span className="management-live-dot">{demo ? 'حالت تمرینی' : 'اطلاعات حساب'}</span>
