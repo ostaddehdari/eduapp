@@ -43,6 +43,8 @@ test('sandbox catalog isolates tenants, hides secrets, bounds health and verifie
     authorize: () => true, resolveSecret: () => secret, fetchHealth: () => ({ status: 200 }) }), /INVALID_PROVIDER_CATALOG/);
   assert.throws(() => createProviderRegistry({ catalog: [{ ...catalog[0], endpoint: 'http://127.0.0.1/' }],
     authorize: () => true, resolveSecret: () => secret, fetchHealth: () => ({ status: 200 }) }), /INVALID_PROVIDER_ENDPOINT/);
+  assert.throws(() => createProviderRegistry({ catalog: [{ ...catalog[0], endpoint: 'https://localhost./' }],
+    authorize: () => true, resolveSecret: () => secret, fetchHealth: () => ({ status: 200 }) }), /INVALID_PROVIDER_ENDPOINT/);
   const slow = createProviderRegistry({ catalog: [{ ...catalog[0], timeoutMs: 250 }],
     authorize: () => true, resolveSecret: () => secret, fetchHealth: () => new Promise(() => {}) });
   assert.deepEqual(await slow.health({ identity: { tenantId: a }, tenantId: a, providerId: 'storage' }),

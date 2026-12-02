@@ -21,6 +21,8 @@ test('public delivery denies private records, another tenant, unapproved POC and
     approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
   assert.throws(() => createPublicDelivery({ baseUrl: 'https://cdn.example.test/', privateOrigin: 'https://s3.example.test/private/',
     approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
+  assert.throws(() => createPublicDelivery({ baseUrl: 'https://cdn.example.test/', privateOrigin: 'https://cdn.example.test./',
+    approvedPoc: () => true, lookup: async () => record, authorize: async () => true }), /INVALID_PUBLIC_ORIGIN/);
   const delivery = createPublicDelivery({ baseUrl: 'https://cdn.example.test/', privateOrigin: 'https://s3.example.test/', approvedPoc: async () => approved,
     lookup: async () => record, authorize: ({ identity, tenantId }) => identity?.allowed === tenantId });
   const identityA = { allowed: tenantA };

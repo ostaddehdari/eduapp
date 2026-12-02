@@ -16,6 +16,7 @@ export function createPublicDelivery({ baseUrl, privateOrigin, approvedPoc, look
     base.hostname === 'localhost' || base.hostname.endsWith('.localhost') || base.hostname.endsWith('.local') ||
     base.hostname === privateBase.hostname ||
     privateBase.username || privateBase.password || privateBase.search || privateBase.hash ||
+    privateBase.hostname.endsWith('.') ||
     privateBase.pathname !== '/' || !['http:', 'https:'].includes(privateBase.protocol))
     fail('INVALID_PUBLIC_ORIGIN');
   return Object.freeze({ async urlFor({ identity, tenantId, assetId }) {

@@ -110,3 +110,30 @@ test('production privacy probe expires and a later failed probe revokes access',
   await assert.rejects(store.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
   await assert.rejects(store.put(`tenants/${randomUUID()}/${'d'.repeat(48)}`, Buffer.from('x')), /BUCKET_PRIVACY_UNVERIFIED/);
 });
+
+test('an older successful privacy probe cannot override a newer failed probe', async () => {
+  let releaseFirst;
+  const firstWaits = new Promise(resolve => { releaseFirst = resolve; });
+  let firstEntered;
+  const firstAnonymous = new Promise(resolve => { firstEntered = resolve; });
+  const objects = new Map();
+  let anonymousCount = 0;
+  const store = createS3Storage({ endpoint: 'https://s3.example.test/', bucket: 'private-assets',
+    region: 'us-east-1', accessKey: 'fixture', secretKey: 'fixture-secret', environment: 'production',
+    fetchImpl: async (url, options) => {
+      const key = url.pathname;
+      if (options.method === 'PUT') { objects.set(key, options.body); return new Response(null, { status: 204 }); }
+      if (options.method === 'DELETE') { objects.delete(key); return new Response(null, { status: 204 }); }
+      if (options.headers) return new Response(objects.get(key), { status: 200 });
+      if (++anonymousCount === 1) { firstEntered(); await firstWaits; return new Response(null, { status: 403 }); }
+      return new Response(null, { status: 200 });
+    } });
+  const older = store.verifyPrivateBucket();
+  await firstAnonymous;
+  await assert.rejects(store.verifyPrivateBucket(), /BUCKET_PUBLIC_OR_UNVERIFIED/);
+  releaseFirst();
+  await assert.rejects(older, /BUCKET_PRIVACY_UNVERIFIED/);
+  await assert.rejects(store.put(`tenants/${randomUUID()}/${'e'.repeat(48)}`, Buffer.from('secret')),
+    /BUCKET_PRIVACY_UNVERIFIED/);
+  assert.equal(objects.size, 0);
+});

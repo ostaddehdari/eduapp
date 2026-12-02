@@ -69,6 +69,8 @@ export function createDomainService({ pool, authorize, resolveTxt, verifyTls, ba
     });
   }
   async function verify({ identity, domainId }) {
+    if (!uuid(identity?.tenantId) || identity.scope !== identity.tenantId ||
+      !uuid(identity.actorId)) fail('FORBIDDEN');
     if (!uuid(domainId)) fail('INVALID_REQUEST');
     async function readAuthorized(db, lock) {
       const { rows: [row] } = await db.query(`SELECT * FROM sites_content.domains
