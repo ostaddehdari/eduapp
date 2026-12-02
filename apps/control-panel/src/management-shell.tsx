@@ -36,8 +36,11 @@ export function ManagementShell({ overview, role, demo, children }: {
   const available = availableMenu(role, overview.selected?.permissions.requestStatusChange ?? false,
     overview.selected?.permissions.decideStatusChange ?? false);
   const [preferences, setPreferences] = useState<Record<MenuRole, MenuKey[]>>(() => {
+    let storage: Pick<Storage, 'getItem'>;
+    try { storage = window.localStorage; }
+    catch { storage = { getItem: () => null }; }
     return Object.fromEntries(roles.map(value =>
-      [value, readMenuPreference(value, roleOptions(value), window.localStorage)])) as Record<MenuRole, MenuKey[]>;
+      [value, readMenuPreference(value, roleOptions(value), storage)])) as Record<MenuRole, MenuKey[]>;
   });
   const shown = preferences[role].filter(key => available.includes(key));
   const matches = shown.filter(key => menuItems.find(item => item.key === key)?.label.includes(filter.trim()));
@@ -175,7 +178,9 @@ export function ManagementShell({ overview, role, demo, children }: {
       <header className="management-dash-head" id="management-overview">
         <div><p className="management-eyebrow">داشبورد / {roleLabels[role]}</p>
           <h2>مرکز مدیریت EduApp</h2><p>{demo ? 'پیش‌نمایش تمرینی نقش‌ها' : 'نمای محدودهٔ دسترسی شما'}</p></div>
-        <div className="management-head-actions"><button type="button" className="management-header-search"
+        <div className="management-head-actions"><nav className="management-head-links" aria-label="پیوندهای سریع پنل">
+          <a href="?view=school">نمای مدرسه</a><a href="?view=onboarding">راه‌اندازی مدرسه</a>
+        </nav><button type="button" className="management-header-search"
           onClick={() => { setCollapsed(false); setMobileOpen(true); requestAnimationFrame(() => search.current?.focus()); }}
           aria-label="جست‌وجو در منو"><Search size={17} /><span>جست‌وجوی منو</span><kbd>Ctrl K</kbd></button>
           <span className="management-live-dot">{demo ? 'حالت تمرینی' : 'اطلاعات حساب'}</span>

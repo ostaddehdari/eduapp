@@ -22,7 +22,7 @@ body:has(.management-main) .edu-header { display: none; }
 .management-menu-search input { min-width: 0; width: 100%; background: transparent; border: 0; outline: 0; color: white; font: inherit; }
 .management-menu-search input::placeholder { color: #a9b9d1; }
 .management-nav-label { color: #819cb9; font-size: .72rem; padding-inline: .85rem; margin-block: .65rem; }
-.management-side-nav { display: grid; gap: .26rem; }
+.management-side-nav { display: grid; gap: .26rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .management-side-nav a, .management-side-setting, .management-help { display: flex; align-items: center; gap: .78rem; min-height: 2.8rem; padding: .55rem .82rem; border: 0; border-radius: .65rem; background: transparent; text-decoration: none; color: #d8e2f3; font: 600 .87rem/1.3 inherit; cursor: pointer; text-align: right; }
 .management-side-nav a:hover, .management-side-nav a[aria-current] { color: white; background: #ffffff1a; }
 .management-side-nav a[aria-current] { box-shadow: inset -3px 0 #64dec5; }
@@ -49,6 +49,9 @@ body:has(.management-main) .edu-header { display: none; }
 .management-dash-head p { color: #72839c; margin: 0; font-size: .82rem; }
 .management-dash-head .management-eyebrow { font-size: .74rem; color: #168a7c; font-weight: 750; }
 .management-head-actions { display: flex; align-items: center; gap: 1rem; white-space: nowrap; }
+.management-head-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.management-head-links a { display: inline-flex; align-items: center; min-height: 2.4rem; padding: .35rem .65rem; border-radius: .6rem; color: #355572; text-decoration: none; font-size: .79rem; font-weight: 700; }
+.management-head-links a:hover { background: #e8f7f3; color: #117e74; }
 .management-header-search { display: flex; align-items: center; gap: .55rem; min-height: 2.55rem; padding: .3rem .65rem; border: 1px solid #dce5ef; border-radius: .7rem; background: #f7f9fc; color: #465c79; font-family: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
 .management-header-search:hover { background: #edf6f5; border-color: #9eddd2; }
 .management-header-search kbd { margin-inline-start: .8rem; border: 1px solid #dce5ef; border-radius: .3rem; padding: .1rem .3rem; background: white; font: inherit; }
@@ -80,11 +83,13 @@ body:has(.management-main) .edu-header { display: none; }
   .management-dashboard, .management-dashboard.is-collapsed { display: block; }
   .management-mobile-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; border: 0; padding: .8rem 1rem; background: #12233f; color: white; font: inherit; cursor: pointer; }
   .management-sidebar { display: none; position: fixed; right: 0; top: 0; width: min(19rem, 90vw); height: 100dvh; overflow-y: auto; z-index: 6; }
+  .management-side-nav { overflow-y: visible; }
   .management-sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 5; background: #071a37a6; border: 0; cursor: pointer; }
   .management-dashboard.is-open .management-sidebar { display: flex; }
   .management-dashboard.is-collapsed .management-sidebar-text { display: initial; }
   .management-dashboard.is-collapsed .management-menu-search input { display: initial; }
-  .management-dash-head { min-height: 6rem; }
+  .management-dash-head { min-height: 6rem; flex-wrap: wrap; }
+  .management-head-actions { flex-wrap: wrap; gap: .45rem; }
   .management-head-actions .management-live-dot { display: none; }
   .management-header-search span, .management-header-search kbd { display: none; }
 }
