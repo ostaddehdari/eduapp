@@ -10,5 +10,7 @@ test('domain verification rejects invalid identity before opening a database con
   await assert.rejects(service.verify({ identity: null, domainId: randomUUID() }), /FORBIDDEN/);
   await assert.rejects(service.verify({ identity: { tenantId: randomUUID(), scope: randomUUID(), actorId: randomUUID() },
     domainId: randomUUID() }), /FORBIDDEN/);
+  const tenantId = randomUUID();
+  await assert.rejects(service.verify({ identity: { tenantId, scope: tenantId }, domainId: randomUUID() }), /FORBIDDEN/);
   assert.equal(connected, false);
 });
